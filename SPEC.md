@@ -24,8 +24,7 @@
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
 - The magnifier beside the filters opens a search box. It keeps the memos that have all the typed words, or parts of words, in the
   transcript, the summary, the people or the tags, in both views and together with the filters.
-- The page of one memo shows its date, summary, people and tags, and the transcript on a card. In a language written from right
-  to left, all of it stands on the right.
+- The page of one memo shows its date, summary, people and tags, and the transcript on a card.
 - The feed, the calendar and the rows of the menu have icons. The two views show only the icon. The app's
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
@@ -37,7 +36,8 @@
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.
 - All text is in one font, Assistant, which has Hebrew and Latin letters.
-- Text runs right to left where its language does. Light and dark follow the device.
+- A memo mostly in Hebrew or Arabic stands on the right, all of it, also when it starts with an English name: in the feed, the
+  calendar, its own page, the edit boxes and summaries. Light and dark follow the device.
 
 ## Summarizing and listening
 
