@@ -115,7 +115,7 @@ function frame(tab, ...body) {
       const now = document.querySelector('.drop[open] .drop-list');
       if (now) { now.scrollTop = at; now.querySelector(`[data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); }
     } }), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
-  const on = filter.people.length + filter.tags.length > 0, finding = filter.words !== null;
+  const on = filter.people.length + filter.tags.length > 0, finding = filter.words !== null, many = tab === 'feed' && shown().length > 0;
   const search = open => () => { filter.words = open ? '' : null; draw(); if (open) document.querySelector('.find input').focus(); };
   return [
     h('header', { class: 'top' }, h('h1', {}, h('img', { src: 'icons/icon.svg', alt: '', width: 32, height: 32 }), 'Memoir'),
@@ -130,9 +130,9 @@ function frame(tab, ...body) {
     finding && h('div', { class: 'find' }, h('input', { class: 'field', type: 'search', dir: 'auto', 'aria-label': 'Search your memos', placeholder: 'Search your memos', enterkeyhint: 'search', autocomplete: 'off', value: filter.words,
       oninput: e => { filter.words = e.target.value; draw(); }, onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') search(false)(); } }),
       h('button', { class: 'icon', 'aria-label': 'Close the search', title: 'Close the search', onclick: search(false) }, icon('close'))),
-    tab === 'feed' && h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'), shown().length > 0 && h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), shown().length > 0 && canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
+    h('div', { class: 'acts' }, h('button', { class: 'btn rec', 'aria-label': 'Record a new memo', title: 'Record', onclick: record }, icon('mic')), h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'),
+      many && h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), many && canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
-    h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
 }
 const words = () => (filter.words || '').trim();

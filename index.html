@@ -24,14 +24,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--deep);outline-offset:2px}
 h1,h2,h3,p{margin:0}
-#app{max-width:720px;margin:0 auto;padding:0 18px calc(130px + env(safe-area-inset-bottom))}
+#app{max-width:720px;margin:0 auto;padding:0 18px calc(40px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;gap:12px;padding-block:calc(14px + env(safe-area-inset-top)) 10px;min-height:var(--bar)}
 /* the bar on top stays while the rest scrolls under it, edge to edge */
 .top,.back{position:sticky;top:0;z-index:8;background:var(--bg);margin-inline:-18px;padding-inline:18px}
 .top h1{display:flex;align-items:center;gap:9px;font:700 27px/1 var(--ui);margin-inline-end:auto}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:hover{background:var(--tint)}
-.icon svg,.rec svg,.tabs svg,.side svg,.acts svg,.btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon svg,.tabs svg,.side svg,.acts svg,.btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .top h1 img{border-radius:8px}
 .tabs{display:flex;background:var(--tint);border-radius:12px;padding:3px}
 .tabs a{display:grid;place-items:center;width:52px;height:38px;border-radius:9px;color:var(--soft);text-decoration:none;font-weight:600;line-height:1.4}
@@ -100,8 +100,6 @@ section + section>.year{margin-top:14px}
 .cell[aria-pressed=true]{background:var(--deep);color:var(--on)}
 .cell[aria-pressed=true] i u{background:var(--on)}
 /* recording */
-.rec{position:fixed;z-index:5;inset-inline:0;margin:auto;bottom:calc(24px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;background:var(--rec);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 7px var(--bg)}
-.rec svg{width:32px;height:32px}
 .studio{position:fixed;inset:0;z-index:10;background:#10222a;color:#eaf2f4;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(60px + env(safe-area-inset-top)) 24px calc(36px + env(safe-area-inset-bottom))}
 .studio .clock{font:600 72px/1 var(--ui);font-variant-numeric:tabular-nums;text-align:center}
 .studio p{text-align:center;color:#a9c0c9;margin-top:10px;min-height:1.5em}
@@ -191,9 +189,12 @@ dialog.side[open]{transform:none;display:flex;flex-direction:column}
 .list .icon svg{width:20px;height:20px}
 /* what can be done with the memos the filter shows, and the player that reads them */
 .acts{display:flex;gap:8px;padding-bottom:12px}
-.acts .btn{flex:1 1 0;min-height:42px;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:9px}
+.acts .btn{flex:1 1 auto;min-height:42px;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:9px}
 .acts svg{flex:none;width:20px;height:20px}
 @media (max-width:420px){.acts .btn{padding:6px 4px;gap:6px;font-size:15.5px}.acts svg{width:18px;height:18px}}
+@media (max-width:349px){.acts{gap:6px}.acts .btn:not(.rec) svg{display:none}}
+.acts .rec{flex:0 0 52px;padding:0;background:var(--rec);color:#fff}
+.acts .rec svg{width:24px;height:24px}
 .filters .icon{flex:none;margin-inline:-4px}
 .filters .look{margin-inline:auto -6px}
 .look[aria-expanded=true]{background:var(--tint)}
@@ -208,7 +209,7 @@ dialog.side[open]{transform:none;display:flex;flex-direction:column}
 #player .keys{display:flex;flex:none}
 #player .icon:disabled{opacity:.35;cursor:default}
 #player [data-k=main]{background:var(--deep);color:var(--on);margin:0 4px}
-.playing .rec{display:none}
+.playing #app{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 /* the text size chosen in the menu. The rules above are Large; the others also close up the feed, so more memos fit */
 html:not([data-size=Large]) .memo a.open{font-size:15px;line-height:1.35}
 html:not([data-size=Large]) .memo{padding:8px 12px;border-radius:11px}

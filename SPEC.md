@@ -3,8 +3,8 @@
 ## Memos
 
 - Everything needs a Google sign-in.
-- A new memo is recorded with the red button, or written by hand with "Write", beside "Summarize" and "Listen" in the feed. Claude
-  can add written ones too.
+- A new memo is recorded with the red button, which shows only a microphone, or written by hand with "Write" beside it. They are in
+  one row with "Summarize" and "Listen", under the filters. The calendar has only the first two. Claude can add written memos too.
 - A written memo uses the same form as a recorded one, with its text first. When it is saved without a summary, one is written
   then. If that fails, it is saved without one. One left with nothing in it is not kept.
 - After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
@@ -55,7 +55,7 @@
 - Listen reads the summaries of the memos one after another, newest first, each after its date. A memo without a summary has its
   transcript read. The player at the bottom has back,
   play or pause, next and stop. It is there only while reading or paused, on every screen, and goes away at the end. Back starts the memo again, or goes to the one
-  before within its first three seconds. It takes the record button's place while it is open. Recording stops it.
+  before within its first three seconds. Recording stops it.
 - The voice is the device's own (the browser's speech synthesis), because recordings are not kept. The language is told by
   the letters: Hebrew, Arabic, Russian and others by their own, and Latin letters by the device's language. When the device
   has no voice for it, the player says so.
