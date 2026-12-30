@@ -142,8 +142,9 @@ async function remove(m) {
 }
 
 // ---------- the menu, the people and the tags ----------
+Store.local('size', null); // chosen when the three sizes were each a step larger
 const SIZES = ['Small', 'Medium', 'Large'];
-const textSize = () => (SIZES.includes(Store.local('size')) ? Store.local('size') : 'Medium');
+const textSize = () => (SIZES.includes(Store.local('text-size')) ? Store.local('text-size') : 'Medium');
 const setSize = () => { document.documentElement.dataset.size = textSize(); };
 setSize();
 function menu() {
@@ -153,7 +154,7 @@ function menu() {
     h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length))),
     h('h3', { class: 'lab', id: 'size' }, 'Text size'),
     h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
-      Store.local('size', z); setSize();
+      Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z))),
     h('p', { class: 'hint', style: 'margin-top:18px' }, Store.account?.name ? `Signed in as ${Store.account.name}.` : 'Signed in.'),

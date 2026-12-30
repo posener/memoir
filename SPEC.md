@@ -23,8 +23,8 @@
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
-- The text size is small, medium (at first) or large, and is kept on the device. Small also closes up the feed, so more
-  memos fit on a screen.
+- The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
+  feed is set, so more memos fit on a screen.
 - Text runs right to left where its language does. Light and dark follow the device.
 
 ## Installing
