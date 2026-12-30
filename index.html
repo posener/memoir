@@ -128,10 +128,14 @@ textarea,.field{width:100%;border:1px solid var(--line);border-radius:12px;backg
 textarea{font:400 18.5px/1.5 var(--memo),var(--ui);resize:vertical;display:block;field-sizing:content;min-height:84px}
 textarea.long{min-height:190px}
 .field{height:48px;min-width:0}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .pick .chip{min-height:38px;padding:5px 14px}
 .pick .chip[aria-pressed=true]{background:var(--deep);color:var(--on);box-shadow:none}
-.pick .chips{margin:0 0 8px}
+.pick{margin-top:18px}
+.pick .lab{flex:none;margin:0;min-width:56px}
+.pick .chips{margin:6px 0 0}
+.phone{display:flex;align-items:center;gap:9px;margin-top:10px}
+.phone svg{width:20px;height:20px}
 .bar{display:flex;gap:10px;margin-top:28px}
 .bar .main{flex:1}
 .hint{color:var(--soft);font-size:15px}

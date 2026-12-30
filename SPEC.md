@@ -11,7 +11,8 @@
 - Transcript and summary can both be edited, before saving and later. "Regenerate" writes the summary again from
   the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
   the summary was written.
-- A memo has a date (today unless changed), an optional time, any number of people and any number of tags.
+- A memo has a date (today unless changed), an optional time, any number of people and any number of tags. In the form, the box
+  that finds or adds a person or a tag stands beside the title, and the choices are below it.
 - People are the app's own list, added while editing a memo or on the People page. Where the browser allows it
   (Chrome on Android), names can be taken from the phone's contacts. Only the name is kept.
 - A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
