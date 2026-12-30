@@ -161,10 +161,10 @@ function summaryPage() {
 let speaker = null;
 const $player = document.getElementById('player');
 function listen() {
-  const spoken = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+  const spoken = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), seen = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
   start(shown().sort(newestFirst).map(m => {
     const day = () => spoken.format(dateOf((memoOf(m.id) || m).data.date));
-    return { id: m.id, get title() { return day(); }, href: '#memo/' + m.id, text: () => { const now = memoOf(m.id); return now ? [day() + '.', now.data.text] : []; } }; // one deleted meanwhile is passed over
+    return { id: m.id, get title() { return seen.format(dateOf((memoOf(m.id) || m).data.date)); }, href: '#memo/' + m.id, text: () => { const now = memoOf(m.id); return now ? [day() + '.', now.data.text] : []; } }; // one deleted meanwhile is passed over
   }));
 }
 function start(items) { hush(); speaker = new Speaker(items, drawPlayer); speaker.play(); }
