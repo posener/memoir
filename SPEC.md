@@ -119,7 +119,9 @@
 - Sign-in works the same way as in posener/chessopenings: a trip to Google's page and back, no client secret. Memoir has
   its own Google Cloud project, `memoir-519301`, whose client lists `https://posener.github.io/memoir/` as a redirect
   address. The client's ID is in `store.js` and in `sync/cloudflare.config.ts`, and must be the same in both.
-- Google's consent screen links to `privacy.html`. Keep that page true when what is stored changes.
+- Google's consent screen links to `about.html` as the home page, which says what Memoir does and what it uses from a Google account, and
+  to `privacy.html`. Keep both true when what is stored or read changes: Google checks them.
+- Google checks that `posener.github.io` is the owner's with a tag on the home page of the repository `posener/posener.github.io`.
 - `sync/` is its own Cloudflare Worker, `memoir`, with its own D1 database. It stores Google's account number,
   hashed session tokens, hashed tokens of Claude's connections, memos, people and a daily count of AI requests. No email, account name or recording.
 - Speech to text is Whisper large v3 turbo and summaries are Gemma 4, both on Workers AI. An account may make 400
@@ -134,6 +136,7 @@
 | File | What it does |
 | --- | --- |
 | `app.js` | screens |
+| `about.html` | the public home page, also for Google's review |
 | `privacy.html` | what is stored, for people signing in |
 | `store.js` | account, the device's copy, sync |
 | `connect.html`, `connect.js` | letting Claude in, and disconnecting it |
