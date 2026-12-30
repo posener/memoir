@@ -40,6 +40,17 @@
   sent to the server, and go away with "Disconnect" and signing out.
 - The browser asks Google directly, with the People API of the project `memoir-519301`. Google shows a warning that the app is not verified.
 
+## Screen lock
+
+- "Screen lock" in the menu is a switch, off at first and kept on the device. It shows where the device can check who holds it: a
+  fingerprint, a face, or the device's own PIN or password. Switching it on or off asks for that check.
+- While it is on, Memoir opens covered, with only "Unlock", and asks at once where the browser allows it. It locks again after a minute out
+  of sight. Loading the page again within the minute does not ask. Recording and reading aloud go on behind the cover.
+- It covers `connect.html` too, so Claude cannot be connected while Memoir is locked.
+- It hides the memos, and does not encrypt the copy on the device. Someone who can use the person's Google account on the device can
+  still sign in again. The way back in when the check does not work is to clear the site's data and sign in again.
+- The check is the browser's (WebAuthn), with a key made on the device. Memoir keeps only the key's ID, on the device. Signing out switches the lock off.
+
 ## Views
 
 - Feed: grouped by day, newest first. On one day, memos with a time come first, latest first. A row with the
@@ -56,7 +67,7 @@
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, the
-  text size, the text font and "Keep screen on". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
+  text size, the text font, "Keep screen on" and "Screen lock". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used (a linked person's name comes from the contact). A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
@@ -145,6 +156,7 @@
 | `privacy.html` | what is stored, for people signing in |
 | `store.js` | account, the device's copy, sync |
 | `connect.html`, `connect.js` | letting Claude in, and disconnecting it |
+| `lock.js` | the screen lock |
 | `recorder.js` | microphone |
 | `speaker.js` | reading aloud |
 | `lib.js` | small functions without a page |

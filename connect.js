@@ -1,6 +1,7 @@
 // connect.html: Claude's request to use the memos comes here in the address's #fragment, from the server's /authorize.
 // Opened from the menu, it sends the person to Claude to connect it, or disconnects it.
 import * as Store from './store.js';
+import './lock.js'; // a locked Memoir cannot be connected either
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.hash.slice(1));
 const ask = q.has('redirect') && { redirect: q.get('redirect'), state: q.get('state') || '', challenge: q.get('challenge') };

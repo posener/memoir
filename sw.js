@@ -2,7 +2,7 @@
 // within 3 seconds, so changes show at once; otherwise from the copy kept here. Fonts come
 // from the copy once they have been fetched.
 const KEEP = 'memoir-v1';
-const FILES = ['./', 'app.js', 'store.js', 'recorder.js', 'speaker.js', 'lib.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+const FILES = ['./', 'app.js', 'store.js', 'recorder.js', 'speaker.js', 'lib.js', 'lock.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(KEEP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('memoir-') && k !== KEEP).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -108,6 +108,7 @@ async function wipe() {
   local('user', null);
   local('claude', null);
   local('google', null);
+  local('lock', null);
   await tx('docs', 'readwrite', s => s.clear());
   await meta.set('draft', null);
   await meta.set('book', null);

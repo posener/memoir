@@ -1,6 +1,7 @@
 // The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #summary, #record, #review
 // (a new memo, recorded or written), #memo/<id> and #edit/<id>.
 import * as Store from './store.js';
+import { canLock, lockOn, turnOn, turnOff, guard } from './lock.js';
 import { Recorder, toWav } from './recorder.js';
 import { Speaker, can as canSpeak } from './speaker.js';
 import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays, gather, newestFirst, hasWords, dirOf } from './lib.js';
@@ -15,7 +16,7 @@ const SVG = {
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', phone: '<rect x="6.500" y="3" width="11" height="18" rx="2.500"/><path d="M10.500 17.800h3"/>', font: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', contact: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.200 17c.5-2.200 2.400-3.400 4.800-3.400s4.300 1.200 4.800 3.400"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.500" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>', plus: '<path d="M12 5v14M5 12h14"/>', contact: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.200 17c.5-2.200 2.400-3.400 4.800-3.400s4.300 1.200 4.800 3.400"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -336,6 +337,14 @@ function menu() {
       e.currentTarget.setAttribute('aria-checked', String(on));
       lightScreen();
     } }, icon('light'), h('bdi', {}, 'Keep screen on'), h('i', { class: 'switch' })),
+    (lockable || lockOn()) && h('button', { class: 'pick-row screen', role: 'switch', 'aria-checked': String(lockOn()), onclick: async e => {
+      const row = e.currentTarget;
+      if (row.disabled) return;
+      row.disabled = true;
+      await (lockOn() ? turnOff() : turnOn());
+      row.disabled = false;
+      row.setAttribute('aria-checked', String(lockOn()));
+    } }, icon('lock'), h('bdi', {}, 'Screen lock'), h('i', { class: 'switch' })),
     h('div', { class: 'low' }, canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app')), claude),
     h('div', { class: 'who' }, icon('user'), h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
@@ -818,10 +827,12 @@ const editing = () => rec || form || $dialog.open;
 
 // An installed app can stay open for days, with no reload button. When it is opened again and a newer version has been
 // published, it loads that one, but never in the middle of something.
+let lockable = false; // whether this device can check who holds it
+canLock().then(can => { lockable = can; });
 let version = '', outdated = false;
 async function lookForNew() {
   try {
-    const now = (await Promise.all(['./', 'app.js', 'store.js', 'lib.js'].map(async f => { const r = await fetch(f, { method: 'HEAD', cache: 'no-cache' }); if (!r.ok) throw r; return r.headers.get('etag'); }))).join();
+    const now = (await Promise.all(['./', 'app.js', 'store.js', 'lib.js', 'lock.js'].map(async f => { const r = await fetch(f, { method: 'HEAD', cache: 'no-cache' }); if (!r.ok) throw r; return r.headers.get('etag'); }))).join();
     outdated ||= !!version && now !== version;
     version = now;
   } catch { /* offline: next time */ }
@@ -844,6 +855,7 @@ Store.on({
   let google;
   if (back) {
     try { google = await Store.arrive(); doorNote = ''; draft = (await Store.meta.get('draft')) || null; } catch (e) { doorNote = e.message; }
+    guard();
     if (google?.contacts && Store.account) { history.replaceState(null, '', '#people'); fromGoogle(google); } else draw();
   }
   Store.sync();
