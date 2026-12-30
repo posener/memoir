@@ -89,6 +89,8 @@
 - The menu has "Install as an app" until Memoir is installed, on phones and computers. On a phone the sign-in page has it too.
   The feed does not. In Chrome it opens the browser's own install prompt, and shows only when the browser offers one. On iPhone and iPad it explains Add to Home
   Screen, and "It is installed" puts it away, because the browser cannot tell.
+- The `id` in `manifest.webmanifest` is `/memoir/`, and must stay so. Browsers read it from the root of the address, so `./` is the same
+  app as any other of posener.github.io that says `./`, such as chessopenings, and Chrome opened Memoir in that one's window.
 - When the app is opened again after a new version was published, it loads the new one by itself, except while recording,
   editing, reading aloud, or with a summary or dialog open.
 

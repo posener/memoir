@@ -1,5 +1,6 @@
 // `node check.js`: checks the small functions, and the server from sign-in to summaries, with a database in memory.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock, langOf, dirOf, hasWords, sayable, gather } from './lib.js';
 import worker from './sync/src/index.js';
 import { testEnv } from './sync/dev.js';
@@ -240,5 +241,10 @@ await check('what Claude gets wrong is told, and changes nothing', async () => {
   for (const bad of [{ date: '2026-02-30' }, { date: undefined }, { time: '25:00' }, { transcript: ' ' }, { transcript: 5 }, { people: 'Dana' }, { tags: [1] }]) assert((await use('add_memos', { memos: [{ ...memo, ...bad }] })).error, JSON.stringify(bad));
   for (const [t, args] of [['add_memos', {}], ['add_memos', { memos: [null] }], ['edit_memos', { edits: [{}] }], ['delete_memos', { ids: ['x'] }], ['search_memos', { person: 'Nobody' }], ['rename_tag', { tag: 'no', new_tag: 'x' }]]) assert.doesNotMatch((await use(t, args)).error, /failed/, t);
   assert.equal((await use('search_memos')).found, 0);
+});
+await check('the installed app has an identity of its own on the shared address', async () => {
+  // A browser reads the id from the root of the address, not from the app's folder.
+  const m = JSON.parse(readFileSync(new URL('./manifest.webmanifest', import.meta.url))), page = 'https://posener.github.io/memoir/';
+  assert.equal(new URL(m.id, new URL(m.start_url, page).origin).href, page);
 });
 console.log(`${n} checks passed`);
