@@ -3,7 +3,10 @@
 ## Memos
 
 - Everything needs a Google sign-in.
-- In the app, a new memo can only be started by voice. There is no way to type a new one. Claude can add written ones.
+- A new memo is recorded with the red button, or written by hand with "Write", beside "Summarize" and "Listen" in the feed. Claude
+  can add written ones too.
+- A written memo uses the same form as a recorded one, with its text first. When it is saved without a summary, one is written
+  then. If that fails, it is saved without one. One left with nothing in it is not kept.
 - After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
 - Transcript and summary can both be edited, before saving and later. "Regenerate" writes the summary again from
   the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
@@ -29,14 +32,16 @@
 - The feed, the calendar, the rows of the menu and the buttons of the recording page have icons. The two views show only the icon. The app's
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
-- The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags and the
-  text size. At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
+- The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, the
+  text size and "Keep screen on". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.
 - All text is in one font, Assistant, which has Hebrew and Latin letters.
+- "Keep screen on" is a switch, off at first and kept on the device. While it is on, the screen does not turn off by itself as
+  long as Memoir is in front. It shows only where the browser can do this, and a phone may refuse, such as when its battery is low.
 - The summary and transcript of a memo mostly in Hebrew or Arabic stand on the right, also when they start with an English name:
   in the feed, the calendar, its own page and the edit boxes. Summaries of many memos do too. The date, the time, the headings,
   the people and the tags stay on the left. Light and dark follow the device.

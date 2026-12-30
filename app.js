@@ -1,5 +1,5 @@
 // The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #summary, #record, #review
-// (a new memo after recording), #memo/<id> and #edit/<id>.
+// (a new memo, recorded or written), #memo/<id> and #edit/<id>.
 import * as Store from './store.js';
 import { Recorder, toWav } from './recorder.js';
 import { Speaker, can as canSpeak } from './speaker.js';
@@ -12,7 +12,7 @@ const SVG = {
   play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   feed: '<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/>', calendar: '<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', user: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.500 18.500c1-2.500 3-3.500 5.500-3.500s4.500 1 5.500 3.500"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
-  claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
+  claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
@@ -38,7 +38,7 @@ const firstDay = (() => { try { const l = new Intl.Locale(navigator.language), w
 const everything = () => ({ people: [], tags: [], words: null });
 let notice = '', filter = everything(), // words: the text searched for, or null while the search is closed
   dropped = '', month = null, picked = dayOf(), jump = '', years = 0; // jump: the calendar is choosing a 'month' or a 'year'; years: the first year it shows
-let draft = null; // the new memo not saved yet: {pieces: [{blob, text}], text, summary, date, time, people, tags}
+let draft = null; // the new memo not saved yet: {pieces: [{blob, text}], text, summary, date, time, people, tags, typed}; typed: it was written by hand
 let form = null;  // the memo on the edit screen, while it is open
 let rec = null;   // the recording under way
 
@@ -122,7 +122,7 @@ function frame(tab, ...body) {
       h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-label': 'Feed', title: 'Feed', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, icon('feed')), h('a', { href: '#calendar', 'aria-label': 'Calendar', title: 'Calendar', 'aria-current': tab === 'calendar' && 'page' }, icon('calendar'))),
       h('button', { class: 'icon', 'aria-label': 'Menu', onclick: menu }, icon('menu'))),
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
-    draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
+    unsaved() && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
     (memos.length > 0 || people.length > 0) && h('div', { class: 'filters' },
       (people.length > 0 || tags.length > 0) && [choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t]))],
       on && h('button', { class: 'icon', 'aria-label': 'Clear the filters', title: 'Clear the filters', onclick: () => { filter = { ...everything(), words: filter.words }; draw(); } }, icon('close')),
@@ -130,7 +130,7 @@ function frame(tab, ...body) {
     finding && h('div', { class: 'find' }, h('input', { class: 'field', type: 'search', dir: 'auto', 'aria-label': 'Search your memos', placeholder: 'Search your memos', enterkeyhint: 'search', autocomplete: 'off', value: filter.words,
       oninput: e => { filter.words = e.target.value; draw(); }, onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') search(false)(); } }),
       h('button', { class: 'icon', 'aria-label': 'Close the search', title: 'Close the search', onclick: search(false) }, icon('close'))),
-    tab === 'feed' && shown().length > 0 && h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
+    tab === 'feed' && h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'), shown().length > 0 && h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), shown().length > 0 && canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
     h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
@@ -157,7 +157,7 @@ function dayBlock(day, memos, old = false) {
 function feed() {
   const days = byDay(shown());
   const none = words() || filter.people.length + filter.tags.length ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, words() ? 'Try other words, or fewer.' : 'Try another person or tag.'))
-    : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking.'));
+    : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking, or tap Write.'));
   // Each year is a part of its own, so that its title sticks under the top bar until the next one takes its place. This year has no title.
   const years = new Map();
   for (const [d, ms] of days) { const y = d.slice(0, 4); years.set(y, [...(years.get(y) || []), dayBlock(d, ms)]); }
@@ -271,6 +271,23 @@ const SIZES = ['Small', 'Medium', 'Large'];
 const textSize = () => (SIZES.includes(Store.local('text-size')) ? Store.local('text-size') : 'Medium');
 const setSize = () => { document.documentElement.dataset.size = textSize(); };
 setSize();
+
+// Keeps the screen on while Memoir is in front, when that is switched on in the menu. The browser lets go of it whenever the
+// app is left, so it is asked for again on coming back. A phone may refuse, such as when its battery is low.
+let lit = null;
+async function lightScreen() {
+  if (!Store.local('screen-on')) { lit?.release(); lit = null; return; }
+  if (document.hidden || (lit && !lit.released)) return;
+  try {
+    const got = await navigator.wakeLock.request('screen');
+    if (Store.local('screen-on') && (!lit || lit.released)) lit = got; else got.release();
+  } catch { /* the next tap tries again */ }
+}
+if ('wakeLock' in navigator) {
+  lightScreen();
+  document.addEventListener('visibilitychange', lightScreen);
+  document.addEventListener('pointerup', lightScreen);
+}
 async function cutClaude() {
   if (await ask('Disconnect Claude?', 'Claude will no longer see or change your memos. You can connect it again later.', [['Cancel', false], ['Disconnect', true, 'bad']])) {
     try { await Store.claude.disconnect(); } catch (e) { return void ask('Claude is still connected', e.message, [['OK', true, 'main']]); }
@@ -294,6 +311,12 @@ function menu() {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z)))),
+    'wakeLock' in navigator && h('button', { class: 'pick-row screen', role: 'switch', 'aria-checked': String(!!Store.local('screen-on')), onclick: e => {
+      const on = !Store.local('screen-on');
+      Store.local('screen-on', on || null);
+      e.currentTarget.setAttribute('aria-checked', String(on));
+      lightScreen();
+    } }, icon('light'), h('bdi', {}, 'Keep screen on'), h('i', { class: 'switch' })),
     h('div', { class: 'low' }, canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app')), claude),
     h('div', { class: 'who' }, icon('user'), h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
@@ -362,7 +385,7 @@ async function fromPhone() {
 }
 async function signOut() {
   await Store.sync();
-  const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
+  const lost = [Store.unsent() && 'Some changes have not reached your account yet.', unsaved() && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
   if (lost && !(await ask('Sign out anyway?', lost + ' Signing out removes them from this device.', [['Stay', false], ['Sign out', true, 'bad']]))) return;
   draft = form = null;
   filter = everything();
@@ -374,28 +397,43 @@ async function signOut() {
 // ---------- recording ----------
 const keepDraft = () => Store.meta.set('draft', draft).catch(() => {});
 async function dropDraft() {
-  if (!(await ask('Discard this memo?', 'It has not been saved, so it cannot be brought back.', [['Keep it', false], ['Discard', true, 'bad']]))) return false;
+  if (unsaved() && !(await ask('Discard this memo?', 'It has not been saved, so it cannot be brought back.', [['Keep it', false], ['Discard', true, 'bad']]))) return false;
   draft = form = null;
   await keepDraft();
   go('', true);
   return true;
 }
+const blank = () => ({ pieces: [], text: '', summary: '', date: dayOf(), time: '', people: [], tags: [], made: Date.now() });
+// A written memo with nothing in it yet is not worth keeping, or asking about.
+const unsaved = () => !!draft && (!draft.typed || !!(draft.text + draft.summary).trim());
+// There is one unsaved memo at most. Says whether a new one can start.
+async function makeRoom() {
+  if (unsaved()) {
+    const say = await ask('Finish your last memo first?', 'It has not been saved yet.', [['Discard it', 'drop', 'bad'], ['Continue it', 'on', 'main']]);
+    if (say === 'on') go('#review');
+    if (say !== 'drop') return false;
+  }
+  draft = null;
+  keepDraft(); // not waited for: phones open the keyboard only right after the tap
+  return true;
+}
+async function writeMemo() {
+  if (!(await makeRoom())) return;
+  draft = { ...blank(), typed: true };
+  history.pushState(null, '', '#review'); depth++;
+  draw();
+  document.getElementById('text').focus();
+}
 async function record() {
   if (rec) return;
   hush(); // so it does not record itself
-  if (draft) {
-    const say = await ask('Finish your last memo first?', 'It has not been saved yet.', [['Discard it', 'drop', 'bad'], ['Continue it', 'on', 'main']]);
-    if (say === 'on') return go('#review');
-    if (say !== 'drop') return;
-    draft = null;
-    await keepDraft();
-  }
+  if (!(await makeRoom())) return;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return void ask('This browser cannot record', 'Open Memoir in an up-to-date Chrome, Safari or Firefox.', [['OK', true, 'main']]);
   const time = h('div', { class: 'clock' }, '0:00'), note = h('p', { role: 'status' }, 'Starting the microphone…'), can = h('canvas', { 'aria-hidden': 'true' });
   const hold = h('button', { class: 'btn', disabled: true, onclick: () => { if (rec.paused) rec.resume(); else rec.pause(); hold.replaceChildren(...(rec.paused ? [icon('play'), 'Resume'] : [icon('pause'), 'Pause'])); note.textContent = rec.paused ? 'Paused' : 'Listening'; } }, icon('pause'), 'Pause');
   const done = h('button', { class: 'btn main', disabled: true, onclick: finish }, icon('done'), 'Done');
   const levels = [];
-  draft = { pieces: [], text: '', summary: '', date: dayOf(), time: '', people: [], tags: [], made: Date.now() };
+  draft = blank();
   const mine = draft;
   rec = new Recorder({
     piece: blob => { if (draft === mine) { mine.pieces.push({ blob }); keepDraft(); hear(mine); } },
@@ -471,21 +509,22 @@ async function hear(d) {
 function editor(d, memo) {
   const v = d || { ...structuredClone(memo.data), people: [...(memo.data.people || [])], tags: [...(memo.data.tags || [])] };
   const before = JSON.stringify(v), isNew = !!d;
-  let busy = false, undo = null, late = 0;
+  let busy = false, undo = null, late = 0, asked = false; // asked: a summary was asked for
   const kept = () => { if (isNew) { clearTimeout(late); late = setTimeout(() => { if (draft === d) keepDraft(); }, 400); } };
   const text = h('textarea', { id: 'text', value: v.text, oninput: () => { v.text = text.value; v.stale = !!v.summary; kept(); refresh(); } });
   const sum = h('textarea', { id: 'sum', value: v.summary, oninput: () => { v.summary = sum.value; undo = null; kept(); refresh(); } });
   const redo = h('button', { class: 'link', onclick: () => write() }), back = h('button', { class: 'link', onclick: () => { v.summary = sum.value = undo; undo = null; kept(); refresh(); } }, 'Undo');
   const say = h('p', { class: 'hint', role: 'status' }), hearNote = h('div', { class: 'note', role: 'status' });
   const save = h('button', { class: 'btn main', onclick: keep }, 'Save');
-  const body = h('div', {},
-    h('div', { class: 'labrow' }, h('label', { class: 'lab', for: 'sum' }, 'Summary'), h('span', {}, back, ' ', redo)), sum, say,
-    h('label', { class: 'lab', for: 'text' }, 'Transcript'), text);
+  const sumPart = [h('div', { class: 'labrow' }, h('label', { class: 'lab', for: 'sum' }, 'Summary'), h('span', {}, back, ' ', redo)), sum, say];
+  const textPart = [h('label', { class: 'lab', for: 'text' }, v.typed ? 'Text' : 'Transcript'), text];
+  if (v.typed) { text.className = 'long'; text.placeholder = 'What happened?'; sum.placeholder = 'Written for you when you save, unless you write one.'; }
+  const body = h('div', {}, v.typed ? [...textPart, ...sumPart] : [...sumPart, ...textPart]);
 
   async function write() {
     const said = v.text.trim();
     if (busy || !said) return;
-    busy = true; say.dataset.bad = ''; refresh();
+    busy = asked = true; say.dataset.bad = ''; refresh();
     try {
       const was = v.summary, got = await Store.summarize(said);
       v.summary = sum.value = got;
@@ -506,7 +545,7 @@ function editor(d, memo) {
       if (v.text) return void write();
       return refresh();
     }
-    const silent = isNew && !wait && !v.text.trim() && !v.summary;
+    const silent = isNew && !v.typed && !wait && !v.text.trim() && !v.summary;
     hearNote.hidden = !wait && !silent;
     if (wait) hearNote.replaceChildren(v.error ? h('p', {}, `Your recording is safe on this device, but it was not written down yet. ${v.error}`) : h('p', { class: 'busy' }, 'Writing down what you said…'), v.error ? h('button', { class: 'btn main', onclick: () => hear(d) }, 'Try again') : '');
     else if (silent) hearNote.replaceChildren(h('p', {}, 'No words were heard in this recording.'), h('button', { class: 'btn main', onclick: async () => { draft = form = null; await keepDraft(); record(); } }, 'Record again'));
@@ -517,10 +556,12 @@ function editor(d, memo) {
     redo.disabled = busy || !v.text.trim();
     back.hidden = !undo || busy;
     say.className = 'hint' + (busy ? ' busy' : '');
-    say.textContent = busy ? 'Summarizing…' : say.dataset.bad || (v.stale ? 'The transcript changed after this summary was written.' : '');
+    say.textContent = busy ? 'Summarizing…' : say.dataset.bad || (v.stale ? `The ${v.typed ? 'text' : 'transcript'} changed after this summary was written.` : '');
     save.disabled = wait || silent || busy || !v.text.trim();
   }
   async function keep() {
+    // A written memo gets its summary now, if it has none. Without a connection it is saved without one.
+    if (v.typed && !v.summary.trim() && !asked) { await write(); if (draft !== d) return; }
     const id = memo?.id || Store.newId(), old = memo?.data || {};
     const data = { ...old, text: v.text.trim(), summary: v.summary.trim(), date: v.date || dayOf(), time: v.time || '', people: v.people, tags: v.tags, made: v.made || Date.now() };
     if (v.stale) data.stale = true; else delete data.stale;
