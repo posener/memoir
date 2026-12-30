@@ -146,9 +146,9 @@ function chips(d) {
     (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tags: [known(allTags(Store.live('memo')), t)] }) }, '#' + t)));
 }
 const cut = t => (t.length > 180 ? t.slice(0, 180).replace(/\s+\S*$/, '') + '…' : t);
-// The side a memo stands on goes by the language most of it is in, not by its first letter, which may be of a foreign name.
+// The side a memo's own text stands on goes by the language most of it is in, not by its first letter, which may be of a foreign name.
 const sideOf = d => dirOf(`${d.summary || ''} ${d.text}`);
-const card = m => h('article', { class: 'memo', dir: sideOf(m.data) }, m.data.time && h('time', {}, h('bdi', {}, timeText(m.data.time))), h('a', { class: 'open', href: '#memo/' + m.id }, m.data.summary || cut(m.data.text)), chips(m.data));
+const card = m => h('article', { class: 'memo' }, m.data.time && h('time', {}, timeText(m.data.time)), h('a', { class: 'open', dir: sideOf(m.data), href: '#memo/' + m.id }, m.data.summary || cut(m.data.text)), chips(m.data));
 
 function dayBlock(day, memos, old = false) {
   const d = dateOf(day);
@@ -254,10 +254,10 @@ function page(m) {
   return h('main', {},
     h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}),
       h('button', { class: 'btn bad', onclick: () => remove(m) }, icon('trash'), 'Delete'), h('button', { class: 'btn main', onclick: () => go('#edit/' + m.id) }, icon('edit'), 'Edit')),
-    h('article', { class: 'one', dir: sideOf(d) },
+    h('article', { class: 'one' },
       h('div', { class: 'date' }, h('b', {}, date.getDate()), h('p', {}, h('bdi', {}, F.month.format(date)), h('br'), h('bdi', {}, F.day.format(date) + (d.time ? ', ' + timeText(d.time) : '')))),
-      d.summary && h('p', { class: 'sum' }, d.summary), chips(d),
-      h('section', {}, h('h2', {}, 'Transcript'), h('p', { class: 'full' }, d.text))));
+      d.summary && h('p', { class: 'sum', dir: sideOf(d) }, d.summary), chips(d),
+      h('section', {}, h('h2', {}, 'Transcript'), h('p', { class: 'full', dir: sideOf(d) }, d.text))));
 }
 let depth = 0; // screens opened since the app started, so Back never leaves the app
 const leave = () => (depth > 0 ? history.back() : go('', true));

@@ -37,8 +37,9 @@
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.
 - All text is in one font, Assistant, which has Hebrew and Latin letters.
-- A memo mostly in Hebrew or Arabic stands on the right, all of it, also when it starts with an English name: in the feed, the
-  calendar, its own page, the edit boxes and summaries. Light and dark follow the device.
+- The summary and transcript of a memo mostly in Hebrew or Arabic stand on the right, also when they start with an English name:
+  in the feed, the calendar, its own page and the edit boxes. Summaries of many memos do too. The date, the time, the headings,
+  the people and the tags stay on the left. Light and dark follow the device.
 
 ## Summarizing and listening
 
