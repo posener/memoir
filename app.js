@@ -230,8 +230,8 @@ function menu() {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z))),
-    h('p', { class: 'hint', style: 'margin-top:18px' }, Store.account?.name ? `Signed in as ${Store.account.name}.` : 'Signed in.'),
-    h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: signOut }, 'Log out'), h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Close')));
+    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out')),
+    h('div', { class: 'bar' }, h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Close')));
   if (!$dialog.open) $dialog.showModal();
 }
 // A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
@@ -298,7 +298,7 @@ async function fromPhone() {
 async function signOut() {
   await Store.sync();
   const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
-  if (lost && !(await ask('Log out anyway?', lost + ' Logging out removes them from this device.', [['Stay', false], ['Log out', true, 'bad']]))) return;
+  if (lost && !(await ask('Sign out anyway?', lost + ' Signing out removes them from this device.', [['Stay', false], ['Sign out', true, 'bad']]))) return;
   draft = form = null;
   filter = { people: [], tags: [] };
   await Store.signOut();
