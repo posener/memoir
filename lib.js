@@ -46,3 +46,38 @@ export function monthDays(year, month, first = 0) {
 
 // Two copies of a record meet: the newer one stays.
 export const newer = (mine, theirs) => !mine || theirs.last >= mine.last;
+
+// The language to read a text aloud in, told by its letters. Latin letters are taken for the device's own language.
+const LETTERS = { he: /[\u0590-\u05ff]/g, ar: /[\u0600-\u06ff]/g, ru: /[\u0400-\u04ff]/g, el: /[\u0370-\u03ff]/g, hi: /[\u0900-\u097f]/g, th: /[\u0e00-\u0e7f]/g, ja: /[\u3040-\u30ff]/g, ko: /[\uac00-\ud7af]/g, zh: /[\u4e00-\u9fff]/g };
+export function langOf(text, home = 'en') {
+  const own = home.toLowerCase().split('-')[0], count = r => (text.match(r) || []).length;
+  let best = own in LETTERS ? 'en' : own, most = count(/[a-z\u00c0-\u024f]/gi);
+  for (const [lang, r] of Object.entries(LETTERS)) if (count(r) > most) { best = lang; most = count(r); }
+  return best;
+}
+// Text in pieces of a sentence or less, because browsers stop in the middle of long speech.
+export function sayable(text, max = 200) {
+  const out = [];
+  for (let s of text.replace(/([.!?…])\s+/g, '$1\n').split('\n')) {
+    for (s = s.trim(); s.length > max;) {
+      const c = s.slice(0, max), i = Math.max(c.lastIndexOf(', ') + 1, c.lastIndexOf('; ') + 1) || c.lastIndexOf(' ');
+      out.push(s.slice(0, i > 0 ? i : max).trim());
+      s = s.slice(i > 0 ? i : max).trim();
+    }
+    if (s) out.push(s);
+  }
+  return out;
+}
+// Memos as one text to summarize, oldest first. When they are too long together, the newest come in full, the ones
+// before them by their summaries, and what is left out is not counted in `used`.
+export function gather(memos, room = 90000) {
+  const out = [];
+  for (const { data: d } of [...memos].sort(newestFirst)) {
+    const say = t => `[${d.date}${d.time ? ' ' + d.time : ''}]\n${t}`;
+    const fit = [d.text, d.summary].filter(Boolean).map(say).find(t => t.length + 2 <= room);
+    if (!fit) break;
+    room -= fit.length + 2;
+    out.unshift(fit);
+  }
+  return { text: out.join('\n\n'), used: out.length };
+}

@@ -1,6 +1,6 @@
 // `node check.js`: checks the small functions, and the server from sign-in to summaries, with a database in memory.
 import assert from 'node:assert/strict';
-import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock } from './lib.js';
+import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock, langOf, sayable, gather } from './lib.js';
 import worker from './sync/src/index.js';
 import { testEnv } from './sync/dev.js';
 
@@ -26,6 +26,21 @@ await check('tags', () => {
   assert.equal(cleanTag('  ##big   idea '), 'big idea');
   assert.deepEqual(allTags([memo('', '', 0, { tags: ['b', 'Work'] }), memo('', '', 0, { tags: ['work'] })]), ['Work', 'b']);
 });
+await check('the language to read in', () => {
+  assert.equal(langOf('Lunch with דנה', 'en-US'), 'en'); assert.equal(langOf('נפגשתי עם Dana היום', 'en-US'), 'he');
+  assert.equal(langOf('Lunch', 'he-IL'), 'en'); assert.equal(langOf('Déjeuner', 'fr'), 'fr'); assert.equal(langOf('12', 'en'), 'en');
+});
+await check('speech in short pieces, nothing lost', () => {
+  assert.deepEqual(sayable('One. Two is 3.5!  Three\nfour'), ['One.', 'Two is 3.5!', 'Three', 'four']);
+  const long = 'word '.repeat(100) + 'x'.repeat(450), got = sayable(long);
+  assert(got.every(p => p.length <= 200)); assert.equal(got.join('').replace(/ /g, ''), long.replace(/ /g, ''));
+});
+await check('many memos as one text', () => {
+  const list = [memo('2026-01-02', '', 1, { text: 'b'.repeat(50), summary: 'B' }), memo('2026-01-03', '08:00', 1, { text: 'new', summary: 'N' }), memo('2026-01-01', '', 1, { text: 'a'.repeat(50) })];
+  assert.deepEqual(gather(list.slice(1, 2)), { text: '[2026-01-03 08:00]\nnew', used: 1 });
+  assert.equal(gather(list).used, 3);
+  assert.deepEqual(gather(list, 45), { text: '[2026-01-02]\nB\n\n[2026-01-03 08:00]\nnew', used: 2 });
+});
 await check('the calendar', () => {
   const feb = monthDays(2026, 1, 0), mon = monthDays(2027, 0, 1);
   assert.equal(feb.length, 28); assert.equal(feb[0].day, '2026-02-01');
@@ -43,7 +58,7 @@ const a = await call('/dev-login', { body: { sub: 'a' } }), b = await call('/dev
 const doc = (id, last, text, more) => ({ id, kind: 'memo', data: { text }, last, ...more });
 
 await check('memos need a sign-in', async () => {
-  for (const [p, body] of [['/docs'], ['/docs', { docs: [] }], ['/transcribe', 'x'], ['/summarize', { text: 'x' }]]) assert.equal((await call(p, { body })).status, 401);
+  for (const [p, body] of [['/docs'], ['/docs', { docs: [] }], ['/transcribe', 'x'], ['/summarize', { text: 'x' }], ['/overview', { text: 'x' }]]) assert.equal((await call(p, { body })).status, 401);
   assert.equal((await call('/login', { body: { credential: 'a.b.c', nonce: 'x' } })).status, 401);
 });
 await check('only the app may call', async () => { assert.equal((await call('/docs', { token: a.token, origin: 'https://evil.example' })).cors, null); assert.equal((await call('/docs', { token: a.token })).cors, 'https://posener.github.io'); });
@@ -72,6 +87,10 @@ await check('voice becomes text, text a summary', async () => {
   assert.match((await call('/transcribe', { token: a.token, body: new Uint8Array(50000), raw: true })).text, /^Spoken part 1/);
   assert.match((await call('/summarize', { token: a.token, body: { text: 'Hello' } })).summary, /Hello/);
   assert.equal((await call('/summarize', { token: a.token, body: { text: ' ' } })).status, 400);
+});
+await check('one summary of many memos', async () => {
+  assert.match((await call('/overview', { token: a.token, body: { text: '[2026-01-01] Hello', about: 'Dana\n#work' } })).summary, /Hello/);
+  assert.match(env.asked.at(-1).messages[0].content, /chosen by: Dana #work$/);
 });
 await check('the speech model gets the names, most used first, only of this account', async () => {
   const c = await call('/dev-login', { body: { sub: 'c' } }), hear = async () => { await call('/transcribe', { token: c.token, body: new Uint8Array(99), raw: true }); return env.asked.at(-1).initial_prompt; };
