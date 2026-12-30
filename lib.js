@@ -34,6 +34,9 @@ export function allTags(memos) {
   return [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
 }
 
+// A memo's tags after one is renamed. When the memo has the new one already, it is kept once.
+export const renameTag = (tags, from, to) => tags.map(t => (same(t, from) ? to : t)).filter((t, i, all) => all.findIndex(x => same(x, t)) === i);
+
 // The days of a month's calendar, in whole weeks. first: the day a week starts on, 0 for Sunday.
 export function monthDays(year, month, first = 0) {
   const start = new Date(year, month, 1), lead = (start.getDay() - first + 7) % 7;

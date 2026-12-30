@@ -1,14 +1,14 @@
-// The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #record, #review (a new memo
-// after recording), #memo/<id> and #edit/<id>.
+// The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #record, #review
+// (a new memo after recording), #memo/<id> and #edit/<id>.
 import * as Store from './store.js';
 import { Recorder, toWav } from './recorder.js';
-import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, monthDays } from './lib.js';
+import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays } from './lib.js';
 
 const $app = document.getElementById('app'), $dialog = document.getElementById('dialog');
 const SVG = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
-  menu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
 // Builds an element. Text always goes in as text, never as HTML.
@@ -57,6 +57,7 @@ function draw() {
   if (view === 'edit') { const m = memoOf(id); if (!m) return go('', true); if (form?.id !== id) $app.replaceChildren(editor(null, m)); return; }
   form = null;
   if (view === 'memo') { const m = memoOf(id); if (!m) return go('', true); return void $app.replaceChildren(page(m)); }
+  if (view === 'people' || view === 'tags') return void $app.replaceChildren(view === 'people' ? peoplePage() : tagsPage());
   $app.replaceChildren(...(view === 'calendar' ? calendar() : feed()));
 }
 const memoOf = id => Store.live('memo').find(m => m.id === id);
@@ -78,7 +79,7 @@ function frame(tab, ...body) {
   return [
     h('header', { class: 'top' }, h('h1', {}, 'Memoir'),
       h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, 'Feed'), h('a', { href: '#calendar', 'aria-current': tab === 'calendar' && 'page' }, 'Calendar')),
-      h('button', { class: 'icon', 'aria-label': 'Account and people', onclick: menu }, icon('menu'))),
+      h('button', { class: 'icon', 'aria-label': 'Menu', onclick: menu }, icon('menu'))),
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
     draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
     (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
@@ -140,23 +141,76 @@ async function remove(m) {
   if (await ask('Delete this memo?', 'Its transcript and summary are deleted from all your devices. This cannot be undone.', [['Keep it', false], ['Delete', true, 'bad']])) { await Store.put('memo', m.id, {}, true); go('', true); }
 }
 
-// ---------- the account and the people ----------
+// ---------- the menu, the people and the tags ----------
+const SIZES = ['Small', 'Medium', 'Large'];
+const textSize = () => (SIZES.includes(Store.local('size')) ? Store.local('size') : 'Medium');
+const setSize = () => { document.documentElement.dataset.size = textSize(); };
+setSize();
 function menu() {
-  const list = names();
-  const row = p => h('div', { class: 'person' },
-    h('input', { class: 'field', dir: 'auto', 'aria-label': 'Name', value: p.data.name, onchange: e => { const name = cleanName(e.target.value); if (name) Store.put('person', p.id, { ...p.data, name }); else e.target.value = p.data.name; } }),
-    h('button', { class: 'btn bad', 'aria-label': `Remove ${p.data.name}`, onclick: async () => {
-      if (await ask(`Remove ${p.data.name}?`, 'Your memos stay, but no longer show this person.', [['Keep', false], ['Remove', true, 'bad']])) await Store.put('person', p.id, {}, true);
-      menu();
-    } }, 'Remove'));
-  const add = async e => { e.preventDefault(); if (await addPerson(new FormData(e.target).get('name'))) menu(); };
+  const open = to => () => { $dialog.close(); go(to); };
   $dialog.onclose = draw;
-  $dialog.replaceChildren(h('h2', {}, 'People'), h('p', { class: 'hint' }, 'The contacts you can choose for a memo.'), list.map(row).length ? h('div', {}, list.map(row)) : '',
-    h('form', { class: 'person', onsubmit: add }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
-    'contacts' in navigator ? h('button', { class: 'link', onclick: async () => { await fromPhone(); menu(); } }, 'Add from phone contacts') : '',
+  $dialog.replaceChildren(h('h2', {}, 'Menu'),
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length))),
+    h('h3', { class: 'lab', id: 'size' }, 'Text size'),
+    h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
+      Store.local('size', z); setSize();
+      for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
+    } }, z))),
     h('p', { class: 'hint', style: 'margin-top:18px' }, Store.account?.name ? `Signed in as ${Store.account.name}.` : 'Signed in.'),
-    h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: signOut }, 'Sign out'), h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Done')));
+    h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: signOut }, 'Log out'), h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Close')));
   if (!$dialog.open) $dialog.showModal();
+}
+// A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
+function listPage(title, rows, none, ...more) {
+  return h('main', {},
+    h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}, title)),
+    rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit }) => {
+      const n = Store.live('memo').filter(m => matches(m, find)).length;
+      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { person: '', tag: '', ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
+        h('button', { class: 'icon', 'aria-label': `Edit ${name}`, onclick: edit }, icon('edit')));
+    })) : h('p', { class: 'hint' }, none), ...more);
+}
+const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { person: p.id }, edit: () => editPerson(p) })), 'Nobody here yet. Add the people your memos are about.',
+  h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); addPerson(new FormData(e.target).get('name')); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
+  'contacts' in navigator ? h('button', { class: 'link', onclick: fromPhone }, 'Add from phone contacts') : null);
+const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tag: t }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
+
+// Asks for a new name. save returns what is wrong with it, or nothing once it is done.
+function rename(title, name, save, ...more) {
+  const box = h('input', { class: 'field', dir: 'auto', value: name, 'aria-label': 'Name', autocomplete: 'off', enterkeyhint: 'done' }), bad = h('p', { class: 'hint', role: 'alert' });
+  $dialog.onclose = draw;
+  $dialog.replaceChildren(h('h2', {}, title), h('form', { onsubmit: async e => {
+    e.preventDefault();
+    let wrong;
+    try { wrong = await save(box.value); } catch { wrong = 'This device has no room to keep the change. Free some space and try again.'; }
+    if (wrong) bad.textContent = wrong; else if ($dialog.open) $dialog.close(); else draw();
+  } }, box, bad, h('div', { class: 'bar' }, ...more, h('button', { class: 'btn', type: 'button', onclick: () => $dialog.close() }, 'Cancel'), h('button', { class: 'btn main' }, 'Save'))));
+  if (!$dialog.open) $dialog.showModal();
+  box.focus();
+}
+function editPerson(p) {
+  rename('Edit person', p.data.name, async text => {
+    const name = cleanName(text);
+    if (!name) return 'Write a name.';
+    if (known(names().filter(x => x.id !== p.id), name, x => x.data.name)) return `${name} is already in your list.`;
+    const now = Store.docs.get(p.id);
+    if (name !== now.data.name) await Store.put('person', p.id, { ...now.data, name });
+  }, h('button', { class: 'btn bad', type: 'button', onclick: async () => {
+    if (await ask(`Remove ${p.data.name}?`, 'Your memos stay, but no longer show this person.', [['Keep', false], ['Remove', true, 'bad']])) await Store.put('person', p.id, {}, true);
+    draw();
+  } }, 'Remove'));
+}
+function editTag(tag) {
+  rename('Edit tag', tag, async text => {
+    const name = cleanTag(text), memos = Store.live('memo');
+    if (!name) return 'Write a tag.';
+    if (name === tag) return;
+    const other = known(allTags(memos).filter(t => t !== tag), name);
+    if (other && !(await ask(`Join #${tag} with #${other}?`, `There is already a tag #${other}. Memos with either tag will have #${other}. This cannot be undone.`, [['Keep both', false], ['Join them', true, 'main']]))) return;
+    for (const m of memos) if (matches(m, { tag })) await Store.put('memo', m.id, { ...m.data, tags: renameTag(m.data.tags, tag, other || name) });
+    if (draft?.tags.length) { draft.tags = renameTag(draft.tags, tag, other || name); await keepDraft(); }
+    if (filter.tag === tag) filter.tag = other || name;
+  });
 }
 async function addPerson(text) {
   const name = cleanName(String(text || ''));
@@ -170,7 +224,7 @@ async function fromPhone() {
 async function signOut() {
   await Store.sync();
   const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
-  if (lost && !(await ask('Sign out anyway?', lost + ' Signing out removes them from this device.', [['Stay', false], ['Sign out', true, 'bad']]))) return;
+  if (lost && !(await ask('Log out anyway?', lost + ' Logging out removes them from this device.', [['Stay', false], ['Log out', true, 'bad']]))) return;
   draft = form = null;
   filter = { person: '', tag: '' };
   await Store.signOut();

@@ -1,6 +1,6 @@
 // `node check.js`: checks the small functions, and the server from sign-in to summaries, with a database in memory.
 import assert from 'node:assert/strict';
-import { byDay, matches, cleanTag, allTags, monthDays, newer, clock } from './lib.js';
+import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock } from './lib.js';
 import worker from './sync/src/index.js';
 import { testEnv } from './sync/dev.js';
 
@@ -16,6 +16,11 @@ await check('filters', () => {
   const m = memo('2026-01-02', '', 1, { people: ['p1'], tags: ['Work'] });
   assert(matches(m, {}) && matches(m, { person: 'p1', tag: 'work' }));
   assert(!matches(m, { person: 'p2' }) && !matches(m, { person: 'p1', tag: 'home' }));
+});
+await check('renaming a tag', () => {
+  assert.deepEqual(renameTag(['a', 'Work', 'b'], 'work', 'Job'), ['a', 'Job', 'b']);
+  assert.deepEqual(renameTag(['Job', 'work'], 'work', 'Job'), ['Job']);
+  assert.deepEqual(renameTag(['work'], 'work', 'Work'), ['Work']);
 });
 await check('tags', () => {
   assert.equal(cleanTag('  ##big   idea '), 'big idea');

@@ -23,7 +23,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--ui);
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--deep);outline-offset:2px}
-h1,h2,p{margin:0}
+h1,h2,h3,p{margin:0}
 #app{max-width:720px;margin:0 auto;padding:0 18px calc(130px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 0 12px}
 .top h1{font:700 27px/1 var(--read);margin-inline-end:auto}
@@ -116,6 +116,34 @@ dialog .bar{margin-top:20px;flex-wrap:wrap}
 dialog .bar .btn{flex:1 1 auto}
 .person{display:flex;gap:8px;align-items:center;padding:4px 0}
 .person .field{flex:1}
+/* the menu, and the lists of people and tags */
+.sizes button{flex:1;min-height:42px;border-radius:9px;color:var(--soft);font-weight:600}
+.sizes button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+.list{border-top:1px solid var(--line)}
+.list .row,nav.list .pick-row{border-bottom:1px solid var(--line)}
+.list .row{display:flex;align-items:center;gap:6px}
+.pick-row{flex:1;min-width:0;width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;font-weight:600;overflow-wrap:anywhere}
+.pick-row bdi{min-width:0}
+.pick-row span{flex:none;color:var(--soft);font-size:15px;font-weight:400}
+.list .icon{flex:none;color:var(--soft)}
+.list .icon svg{width:20px;height:20px}
+/* the text size chosen in the menu; small also closes up the feed, so more memos fit */
+[data-size=Small] .memo a.open{font-size:15px;line-height:1.35}
+[data-size=Small] .memo{padding:8px 12px;border-radius:11px}
+[data-size=Small] .memo a.open::after{border-radius:11px}
+[data-size=Small] .memo time{font-size:13px;line-height:1.35}
+[data-size=Small] .memos{gap:6px}
+[data-size=Small] .day{grid-template-columns:48px minmax(0,1fr);gap:0 10px;padding:9px 0}
+[data-size=Small] .day>h2{font-size:12.5px}
+[data-size=Small] .day>h2 b{font-size:27px}
+[data-size=Small] .chips{gap:5px;margin-top:5px}
+[data-size=Small] .memo .chip{min-height:26px;padding:1px 9px;font-size:13px}
+[data-size=Small] .sum{font-size:20px}
+[data-size=Small] .full,[data-size=Small] textarea{font-size:16px}
+[data-size=Large] .memo a.open,[data-size=Large] .full,[data-size=Large] textarea{font-size:22px}
+[data-size=Large] .memo time,[data-size=Large] .day>h2{font-size:16px}
+[data-size=Large] .memo .chip{font-size:17px}
+[data-size=Large] .sum{font-size:28px}
 </style>
 </head>
 <body>

@@ -9,7 +9,7 @@
   the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
   the summary was written.
 - A memo has a date (today unless changed), an optional time, any number of people and any number of tags.
-- People are the app's own list, added while editing a memo or in the account menu. Where the browser allows it
+- People are the app's own list, added while editing a memo or on the People page. Where the browser allows it
   (Chrome on Android), names can be taken from the phone's contacts. Only the name is kept.
 - A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
 - Deleting asks first and cannot be undone.
@@ -19,6 +19,12 @@
 - Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by one person and one tag together. Tapping a person or tag on a memo filters by it.
+- The hamburger button opens the menu: People, Tags, the text size, and logging out.
+- People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
+  small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
+- Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
+- The text size is small, medium (at first) or large, and is kept on the device. Small also closes up the feed, so more
+  memos fit on a screen.
 - Text runs right to left where its language does. Light and dark follow the device.
 
 ## Installing
