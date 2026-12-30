@@ -1,0 +1,39 @@
+# Publishes the server when its files change on main: first the database's new migrations, then the Worker.
+# It needs the secret CLOUDFLARE_API_TOKEN. Runs of pull requests never start this, so they cannot reach it.
+name: Publish the server
+on:
+  push:
+    branches: [main]
+    paths: ['sync/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: server
+env:
+  CF_SEND_TELEMETRY: 'false'
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24 }
+      - run: node check.js
+      - run: npm ci
+        working-directory: sync
+      - run: npx cf build
+        working-directory: sync
+      # Only this step sees the token.
+      - name: Migrate and deploy
+        working-directory: sync
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::Not published: the secret CLOUDFLARE_API_TOKEN is not set."; exit 0; fi
+          npx cf d1 migrations apply "$(sed -n 's/.*bindings\.d1({ id: "\([^"]*\)".*/\1/p' cloudflare.config.ts)"
+          npx cf deploy --prebuilt
+      - name: Check that it answers
+        run: curl -fsS --retry 3 https://memoir.chess-e72.workers.dev/
