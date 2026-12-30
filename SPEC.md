@@ -26,7 +26,7 @@
 - The magnifier beside the filters opens a search box. It keeps the memos that have all the typed words, or parts of words, in the
   transcript, the summary, the people or the tags, in both views and together with the filters.
 - The page of one memo shows its date, summary, people and tags, and the transcript on a card.
-- The feed, the calendar and the rows of the menu have icons. The two views show only the icon. The app's
+- The feed, the calendar, the rows of the menu and the buttons of the recording page have icons. The two views show only the icon. The app's
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags and the

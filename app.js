@@ -14,7 +14,7 @@ const SVG = {
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', user: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.500 18.500c1-2.500 3-3.500 5.500-3.500s4.500 1 5.500 3.500"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -392,8 +392,8 @@ async function record() {
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return void ask('This browser cannot record', 'Open Memoir in an up-to-date Chrome, Safari or Firefox.', [['OK', true, 'main']]);
   const time = h('div', { class: 'clock' }, '0:00'), note = h('p', { role: 'status' }, 'Starting the microphone…'), can = h('canvas', { 'aria-hidden': 'true' });
-  const hold = h('button', { class: 'btn', disabled: true, onclick: () => { if (rec.paused) rec.resume(); else rec.pause(); hold.textContent = rec.paused ? 'Resume' : 'Pause'; note.textContent = rec.paused ? 'Paused' : 'Listening'; } }, 'Pause');
-  const done = h('button', { class: 'btn main', disabled: true, onclick: finish }, 'Done');
+  const hold = h('button', { class: 'btn', disabled: true, onclick: () => { if (rec.paused) rec.resume(); else rec.pause(); hold.replaceChildren(...(rec.paused ? [icon('play'), 'Resume'] : [icon('pause'), 'Pause'])); note.textContent = rec.paused ? 'Paused' : 'Listening'; } }, icon('pause'), 'Pause');
+  const done = h('button', { class: 'btn main', disabled: true, onclick: finish }, icon('done'), 'Done');
   const levels = [];
   draft = { pieces: [], text: '', summary: '', date: dayOf(), time: '', people: [], tags: [], made: Date.now() };
   const mine = draft;
@@ -402,7 +402,7 @@ async function record() {
     level: (l, s) => { time.textContent = clock(s); levels.push(l); bars(can, levels); },
     ended: () => finish(),
   });
-  $app.replaceChildren(h('main', { class: 'studio' }, h('div', {}, time, note), can, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: giveUp }, 'Discard'), hold, done)));
+  $app.replaceChildren(h('main', { class: 'studio' }, h('div', {}, time, note), can, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: giveUp }, icon('trash'), 'Discard'), hold, done)));
   if (location.hash !== '#record') { history.pushState(null, '', '#record'); depth++; }
   const own = rec;
   try {
