@@ -28,12 +28,14 @@ h1,h2,h3,p{margin:0}
 .top{display:flex;align-items:center;gap:12px;padding-block:calc(14px + env(safe-area-inset-top)) 10px;min-height:var(--bar)}
 /* the bar on top stays while the rest scrolls under it, edge to edge */
 .top,.back{position:sticky;top:0;z-index:8;background:var(--bg);margin-inline:-18px;padding-inline:18px}
-.top h1{font:700 27px/1 var(--read);margin-inline-end:auto}
+.top h1{display:flex;align-items:center;gap:9px;font:700 27px/1 var(--read);margin-inline-end:auto}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:hover{background:var(--tint)}
 .icon svg,.rec svg,.tabs svg,.side svg,.acts svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top h1 img{border-radius:8px}
 .tabs{display:flex;background:var(--tint);border-radius:12px;padding:3px}
 .tabs a{display:grid;place-items:center;width:52px;height:38px;border-radius:9px;color:var(--soft);text-decoration:none;font-weight:600;line-height:1.4}
+@media (max-width:349px){.top{gap:6px}.tabs a{width:42px}}
 .tabs a[aria-current]{background:var(--card);color:var(--ink)}
 .filters{display:flex;gap:8px;padding-bottom:10px}
 .drop{flex:1 1 0;min-width:0;position:relative}

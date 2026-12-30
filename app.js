@@ -100,7 +100,7 @@ function frame(tab, ...body) {
     } }), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
   const on = filter.people.length + filter.tags.length > 0;
   return [
-    h('header', { class: 'top' }, h('h1', {}, 'Memoir'),
+    h('header', { class: 'top' }, h('h1', {}, h('img', { src: 'icons/icon.svg', alt: '', width: 32, height: 32 }), 'Memoir'),
       h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-label': 'Feed', title: 'Feed', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, icon('feed')), h('a', { href: '#calendar', 'aria-label': 'Calendar', title: 'Calendar', 'aria-current': tab === 'calendar' && 'page' }, icon('calendar'))),
       h('button', { class: 'icon', 'aria-label': 'Menu', onclick: menu }, icon('menu'))),
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),

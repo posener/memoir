@@ -20,7 +20,8 @@
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
-- The feed, the calendar and the rows of the menu have icons. The two views show only the icon.
+- The feed, the calendar and the rows of the menu have icons. The two views show only the icon. The app's
+  own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, connecting
   Claude, installing, the text size, and who is signed in, with a sign out button beside the name.
