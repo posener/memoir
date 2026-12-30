@@ -12,7 +12,7 @@
 
 const ORIGINS = new Set(['https://posener.github.io', 'http://localhost:8767', 'http://127.0.0.1:8767']);
 const ID = /^[\w-]{1,60}$/, KINDS = new Set(['memo', 'person']);
-const MAX_DOC = 200000, MAX_DOCS = 20000, MAX_AUDIO = 12e6, MAX_AI = 400, PAGE = 200, DAY = 864e5;
+const MAX_DOC = 200000, MAX_DOCS = 20000, MAX_AUDIO = 12e6, MAX_AI = 400, MAX_HINT = 400, PAGE = 200, DAY = 864e5;
 const HEAR = '@cf/openai/whisper-large-v3-turbo', WRITE = '@cf/google/gemma-4-26b-a4b-it';
 const UPSERT = `INSERT INTO docs (sub, id, kind, data, last, gone, seq)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(seq), 0) + 1 FROM docs WHERE sub = ?1))
@@ -130,13 +130,31 @@ async function run(env, model, input) {
   }
 }
 
+// The names the person keeps in Memoir, given to the speech model so it can recognise and spell them. It reads only
+// a short hint, so the people in most memos come first, then the newest.
+async function names(env, sub) {
+  const [people, used] = await env.DB.batch([
+    env.DB.prepare("SELECT id, data FROM docs WHERE sub = ? AND kind = 'person' AND gone = 0 ORDER BY last DESC").bind(sub),
+    env.DB.prepare("SELECT j.value AS id, COUNT(*) AS n FROM docs, json_each(docs.data, '$.people') AS j WHERE sub = ? AND kind = 'memo' AND gone = 0 GROUP BY j.value").bind(sub),
+  ]);
+  const count = new Map(used.results.map(r => [r.id, r.n])), list = [];
+  let room = MAX_HINT;
+  for (const p of people.results.sort((a, b) => (count.get(b.id) || 0) - (count.get(a.id) || 0))) {
+    const name = String(JSON.parse(p.data).name || '').trim();
+    if (name && (room -= name.length + 2) >= 0) list.push(name);
+  }
+  return list.join(', ');
+}
+
 async function transcribe(req, env, sub) {
   if (+req.headers.get('content-length') > MAX_AUDIO) throw fail('This recording is too long.', 413);
   const audio = new Uint8Array(await req.arrayBuffer());
   if (!audio.length) throw fail('The recording is empty.');
   if (audio.length > MAX_AUDIO) throw fail('This recording is too long.', 413);
   await spend(env, sub);
-  const out = await run(env, HEAR, { audio: base64(audio), vad_filter: true, condition_on_previous_text: false });
+  // Without the names the recording can still be written down, so trouble with them never stops it.
+  const hint = await names(env, sub).catch(e => { console.error(e); return ''; });
+  const out = await run(env, HEAR, { audio: base64(audio), vad_filter: true, condition_on_previous_text: false, ...(hint ? { initial_prompt: hint + '.' } : {}) });
   return { text: String(out?.text || '').trim() };
 }
 

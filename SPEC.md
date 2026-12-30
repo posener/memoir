@@ -30,6 +30,8 @@
 ## Recording
 
 - Recorded in pieces of one to two and a half minutes, cut at a pause, and written down while recording goes on.
+- The names in the person's People list go to the speech model with each piece, as a hint for recognising and spelling
+  them. The hint is short (about 400 letters): people in the most memos come first, then the newest.
 - If writing down fails, the recording stays on the device and "Try again" sends it again.
 - If the server cannot read the browser's audio format, the piece is sent again as WAV.
 

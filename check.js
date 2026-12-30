@@ -68,6 +68,17 @@ await check('voice becomes text, text a summary', async () => {
   assert.match((await call('/summarize', { token: a.token, body: { text: 'Hello' } })).summary, /Hello/);
   assert.equal((await call('/summarize', { token: a.token, body: { text: ' ' } })).status, 400);
 });
+await check('the speech model gets the names, most used first, only of this account', async () => {
+  const c = await call('/dev-login', { body: { sub: 'c' } }), hear = async () => { await call('/transcribe', { token: c.token, body: new Uint8Array(99), raw: true }); return env.asked.at(-1).initial_prompt; };
+  assert.equal(await hear(), undefined);
+  const person = (id, last, name, more) => ({ id, kind: 'person', data: { name }, last, ...more });
+  await call('/docs', { token: b.token, body: { docs: [person('x1', 1, 'Stranger')] } });
+  await call('/docs', { token: c.token, body: { docs: [person('p1', 1, 'Noa'), person('p2', 2, 'Yiftach'), person('p3', 3, 'Gone', { gone: true }), { id: 'q1', kind: 'memo', data: { text: 'x', people: ['p1'] }, last: 1 }] } });
+  assert.equal(await hear(), 'Noa, Yiftach.');
+  await call('/docs', { token: c.token, body: { docs: Array.from({ length: 100 }, (_, i) => person('r' + i, 9, 'Somebody ' + i)) } });
+  const hint = await hear();
+  assert(hint.startsWith('Noa, ') && hint.length <= 402);
+});
 await check('a daily limit', async () => { for (let i = 0; i < 400; i++) await call('/summarize', { token: b.token, body: { text: 'x' } }); assert.equal((await call('/summarize', { token: b.token, body: { text: 'x' } })).status, 429); });
 await check('signing out', async () => { await call('/logout', { token: a.token, body: {} }); assert.equal((await call('/docs', { token: a.token })).status, 401); });
 console.log(`${n} checks passed`);

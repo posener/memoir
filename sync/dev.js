@@ -15,12 +15,15 @@ export function testEnv() {
     run: async () => ({ results: db.prepare(sql).all(...args) }),
   });
   let heard = 0;
+  const asked = []; // what the made-up models were given, for check.js
   return {
+    asked,
     DEV_LOGIN: '1',
     GOOGLE_CLIENT_ID: 'test',
     DB: { prepare, batch: async list => { const out = []; for (const s of list) out.push(await s.all()); return out; } },
     AI: {
       run: async (model, input) => {
+        asked.push(input);
         if (model.includes('whisper')) return { text: ` Spoken part ${++heard}, about lunch with Dana at the harbour.` };
         const said = input.messages.at(-1).content;
         return { choices: [{ message: { content: `In short: ${said.slice(0, 80)}` } }] };
