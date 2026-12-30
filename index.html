@@ -33,9 +33,21 @@ h1,h2,h3,p{margin:0}
 .tabs{display:flex;background:var(--tint);border-radius:12px;padding:3px}
 .tabs a{padding:7px 14px;border-radius:9px;color:var(--soft);text-decoration:none;font-weight:600;line-height:1.4}
 .tabs a[aria-current]{background:var(--card);color:var(--ink)}
-.filters{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px}
-.filters select{flex:1 1 130px;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px}
-.filters select.set{border-color:var(--deep);font-weight:600}
+.filters{display:flex;gap:8px;padding-bottom:10px}
+.drop{flex:1 1 0;min-width:0;position:relative}
+.drop summary{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;user-select:none}
+.drop summary::-webkit-details-marker{display:none}
+.drop summary bdi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop summary::after{content:'';flex:none;width:8px;height:8px;margin-top:-4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.drop[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.drop summary.set{border-color:var(--deep);font-weight:600}
+.drop-list{position:absolute;z-index:7;top:48px;inset-inline-start:0;width:max(100%,min(260px,calc(100vw - 36px)));max-height:min(380px,55dvh);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 0;box-shadow:0 10px 30px #0b151940}
+.drop:last-child .drop-list{inset-inline:auto 0}
+.drop-list label{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;cursor:pointer}
+.drop-list label:hover{background:var(--tint)}
+.drop-list bdi{min-width:0;overflow-wrap:anywhere}
+.drop-list input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--deep)}
+.drop-list p{padding:8px 14px}
 .btn{min-height:46px;padding:9px 18px;border-radius:12px;font-weight:600;background:var(--tint);color:var(--ink)}
 .btn.main{background:var(--deep);color:var(--on)}
 .btn.bad{color:var(--bad)}

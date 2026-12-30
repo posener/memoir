@@ -8,7 +8,7 @@ Voice memos that write themselves down.
 - Tap the red button and talk. The recording becomes a transcript and a short summary.
 - Edit either one, or have the summary written again from the edited transcript.
 - Choose the date, a time if you like, the people it is about, and tags.
-- Read your memos as a feed, newest first, or in a calendar that marks the days with memos. Filter by person or tag.
+- Read your memos as a feed, newest first, or in a calendar that marks the days with memos. Filter by people and tags.
 - Get one summary of all the memos about a person or a tag, or have them read aloud.
 
 It installs as an app: on a phone, tap **Install as an app** on the home page. It opens offline with the memos kept on the device.

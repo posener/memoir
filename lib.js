@@ -17,8 +17,10 @@ export function byDay(memos) {
 }
 
 const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0;
-export const matches = (memo, { person, tag }) =>
-  (!person || (memo.data.people || []).includes(person)) && (!tag || (memo.data.tags || []).some(t => same(t, tag)));
+// A memo fits a filter when it has any of the chosen people, and any of the chosen tags. No choice lets all through.
+// One person or tag can be given as `person` or `tag`.
+export const matches = (memo, { person, tag, people = person ? [person] : [], tags = tag ? [tag] : [] }) =>
+  (!people.length || people.some(p => (memo.data.people || []).includes(p))) && (!tags.length || (memo.data.tags || []).some(t => known(tags, t)));
 
 export const cleanTag = t => t.trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 export const cleanName = t => t.trim().replace(/\s+/g, ' ').slice(0, 80);

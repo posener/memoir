@@ -14,8 +14,9 @@ await check('the feed is newest first', () => {
 });
 await check('filters', () => {
   const m = memo('2026-01-02', '', 1, { people: ['p1'], tags: ['Work'] });
-  assert(matches(m, {}) && matches(m, { person: 'p1', tag: 'work' }));
-  assert(!matches(m, { person: 'p2' }) && !matches(m, { person: 'p1', tag: 'home' }));
+  assert(matches(m, {}) && matches(m, { people: ['p1'], tags: ['work'] }) && matches(m, { people: ['p2', 'p1'], tags: ['home', 'work'] }));
+  assert(matches(m, { person: 'p1', tag: 'work' }) && !matches(m, { person: 'p2' }) && !matches(m, { tag: 'home' }));
+  assert(!matches(m, { people: ['p2', 'p3'] }) && !matches(m, { people: ['p1'], tags: ['home'] }));
 });
 await check('renaming a tag', () => {
   assert.deepEqual(renameTag(['a', 'Work', 'b'], 'work', 'Job'), ['a', 'Job', 'b']);

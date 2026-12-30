@@ -18,7 +18,8 @@
 
 - Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
-- Both views can be filtered by one person and one tag together. Tapping a person or tag on a memo filters by it.
+- Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
+  shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
 - The hamburger button opens the menu: People, Tags, installing, the text size, and logging out.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.

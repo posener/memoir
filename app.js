@@ -30,7 +30,7 @@ const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'n
 const timeText = t => { const [a, b] = t.split(':').map(Number); return F.time.format(new Date(2000, 0, 1, a, b)); };
 const firstDay = (() => { try { const l = new Intl.Locale(navigator.language), w = l.getWeekInfo?.() || l.weekInfo; return w.firstDay % 7; } catch { return 0; } })();
 
-let notice = '', filter = { person: '', tag: '' }, month = null, picked = dayOf();
+let notice = '', filter = { people: [], tags: [] }, dropped = '', month = null, picked = dayOf();
 let draft = null; // the new memo not saved yet: {pieces: [{blob, text}], text, summary, date, time, people, tags}
 let form = null;  // the memo on the edit screen, while it is open
 let rec = null;   // the recording under way
@@ -76,10 +76,20 @@ function door() {
 
 function frame(tab, ...body) {
   const memos = Store.live('memo'), tags = allTags(memos), people = names();
-  if (filter.person && !people.some(p => p.id === filter.person)) filter.person = '';
-  if (filter.tag && !known(tags, filter.tag)) filter.tag = '';
-  const choose = (key, all, list) => h('select', { class: filter[key] ? 'set' : '', 'aria-label': `Filter by ${key}`, onchange: e => { filter[key] = e.target.value; draw(); } },
-    h('option', { value: '' }, all), list.map(([v, t]) => h('option', { value: v, selected: v === filter[key] }, t)));
+  // What was removed or renamed meanwhile, here or on another device, leaves the filter.
+  filter.people = filter.people.filter(nameOf);
+  filter.tags = filter.tags.map(t => known(tags, t)).filter(Boolean);
+  // A drop-down with a checkbox for each choice. It stays open while choosing.
+  const choose = (key, all, list) => h('details', { class: 'drop', open: dropped === key, ontoggle: e => { if (e.target.open) dropped = key; else if (dropped === key) dropped = ''; } },
+    h('summary', { class: filter[key].length ? 'set' : '', 'aria-label': `Filter by ${key}` }, h('bdi', {}, list.filter(([v]) => filter[key].includes(v)).map(([, t]) => t).join(', ') || all)),
+    h('div', { class: 'drop-list' }, list.length ? list.map(([v, t]) => h('label', {}, h('input', { type: 'checkbox', checked: filter[key].includes(v), 'data-v': v, onchange: e => {
+      filter[key] = e.target.checked ? [...filter[key], v] : filter[key].filter(x => x !== v);
+      const at = e.target.closest('.drop-list').scrollTop;
+      draw();
+      const now = document.querySelector('.drop[open] .drop-list');
+      if (now) { now.scrollTop = at; now.querySelector(`[data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); }
+    } }), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
+  const on = filter.people.length + filter.tags.length > 0;
   return [
     h('header', { class: 'top' }, h('h1', {}, 'Memoir'),
       h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, 'Feed'), h('a', { href: '#calendar', 'aria-current': tab === 'calendar' && 'page' }, 'Calendar')),
@@ -87,10 +97,10 @@ function frame(tab, ...body) {
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
     draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
     (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
-      choose('person', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tag', 'All tags', tags.map(t => [t, '#' + t]))),
-    (tab === 'feed' && memos.length > 0 || filter.person || filter.tag) && h('div', { class: 'acts' },
+      choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t]))),
+    (tab === 'feed' && memos.length > 0 || on) && h('div', { class: 'acts' },
       tab === 'feed' && shown().length > 0 && [h('button', { class: 'link', onclick: sumMemos }, 'Summarize'), canSpeak && h('button', { class: 'link', onclick: listen }, 'Listen')],
-      (filter.person || filter.tag) && h('button', { class: 'link clear', onclick: () => { filter = { person: '', tag: '' }; draw(); } }, 'Clear')),
+      on && h('button', { class: 'link clear', onclick: () => { filter = { people: [], tags: [] }; draw(); } }, 'Clear')),
     ...body,
     h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
@@ -100,9 +110,9 @@ const shown = () => Store.live('memo').filter(m => matches(m, filter));
 function chips(d) {
   const people = (d.people || []).filter(nameOf);
   if (!people.length && !d.tags?.length) return null;
-  const pick = f => () => { filter = { person: '', tag: '', ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
-  return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ person: p }) }, nameOf(p))),
-    (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tag: known(allTags(Store.live('memo')), t) }) }, '#' + t)));
+  const pick = f => () => { filter = { people: [], tags: [], ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
+  return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ people: [p] }) }, nameOf(p))),
+    (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tags: [known(allTags(Store.live('memo')), t)] }) }, '#' + t)));
 }
 const cut = t => (t.length > 180 ? t.slice(0, 180).replace(/\s+\S*$/, '') + '…' : t);
 const card = m => h('article', { class: 'memo' }, m.data.time && h('time', {}, timeText(m.data.time)), h('a', { class: 'open', dir: 'auto', href: '#memo/' + m.id }, m.data.summary || cut(m.data.text)), chips(m.data));
@@ -113,7 +123,7 @@ function dayBlock(day, memos) {
 }
 function feed() {
   const days = byDay(shown());
-  const none = filter.person || filter.tag ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, 'Try another person or tag.'))
+  const none = filter.people.length + filter.tags.length ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, 'Try another person or tag.'))
     : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking.'));
   return frame('feed', installBar(), ...(days.size ? [...days].map(([d, ms]) => dayBlock(d, ms)) : [none]));
 }
@@ -135,7 +145,7 @@ function calendar() {
 
 // ---------- many memos at once: one summary, or read aloud ----------
 let sumUp = null; // the summary on the #summary page: {key, about, of, used, text, error}
-const about = () => [filter.person && nameOf(filter.person), filter.tag && '#' + filter.tag].filter(Boolean).join(', ');
+const about = () => [...filter.people.map(nameOf), ...filter.tags.map(t => '#' + t)].join(', ');
 function sumMemos() {
   const memos = shown(), key = JSON.stringify([about(), memos.map(m => [m.id, m.last]).sort()]);
   // The same memos as last time have the same summary.
@@ -226,14 +236,14 @@ function listPage(title, rows, none, ...more) {
     h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}, title)),
     rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit }) => {
       const n = Store.live('memo').filter(m => matches(m, find)).length;
-      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { person: '', tag: '', ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
+      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { people: [], tags: [], ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
         h('button', { class: 'icon', 'aria-label': `Edit ${name}`, onclick: edit }, icon('edit')));
     })) : h('p', { class: 'hint' }, none), ...more);
 }
-const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { person: p.id }, edit: () => editPerson(p) })), 'Nobody here yet. Add the people your memos are about.',
+const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p) })), 'Nobody here yet. Add the people your memos are about.',
   h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); addPerson(new FormData(e.target).get('name')); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
   'contacts' in navigator ? h('button', { class: 'link', onclick: fromPhone }, 'Add from phone contacts') : null);
-const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tag: t }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
+const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tags: [t] }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
 
 // Asks for a new name. save returns what is wrong with it, or nothing once it is done.
 function rename(title, name, save, ...more) {
@@ -267,9 +277,9 @@ function editTag(tag) {
     if (name === tag) return;
     const other = known(allTags(memos).filter(t => t !== tag), name);
     if (other && !(await ask(`Join #${tag} with #${other}?`, `There is already a tag #${other}. Memos with either tag will have #${other}. This cannot be undone.`, [['Keep both', false], ['Join them', true, 'main']]))) return;
-    for (const m of memos) if (matches(m, { tag })) await Store.put('memo', m.id, { ...m.data, tags: renameTag(m.data.tags, tag, other || name) });
+    for (const m of memos) if (matches(m, { tags: [tag] })) await Store.put('memo', m.id, { ...m.data, tags: renameTag(m.data.tags, tag, other || name) });
     if (draft?.tags.length) { draft.tags = renameTag(draft.tags, tag, other || name); await keepDraft(); }
-    if (filter.tag === tag) filter.tag = other || name;
+    filter.tags = renameTag(filter.tags, tag, other || name);
   });
 }
 async function addPerson(text) {
@@ -286,7 +296,7 @@ async function signOut() {
   const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
   if (lost && !(await ask('Log out anyway?', lost + ' Logging out removes them from this device.', [['Stay', false], ['Log out', true, 'bad']]))) return;
   draft = form = null;
-  filter = { person: '', tag: '' };
+  filter = { people: [], tags: [] };
   await Store.signOut();
   if ($dialog.open) $dialog.close();
   go('', true);
@@ -447,7 +457,7 @@ function editor(d, memo) {
     save.disabled = true;
     try { await Store.put('memo', id, data); } catch { save.disabled = false; return void ask('This memo was not saved', 'This device has no room to keep it. Free some space and try again.', [['OK', true, 'main']]); }
     form = null;
-    if (isNew) { draft = null; clearTimeout(late); await keepDraft(); filter = { person: '', tag: '' }; go('', true); scrollTo(0, 0); } else leave();
+    if (isNew) { draft = null; clearTimeout(late); await keepDraft(); filter = { people: [], tags: [] }; go('', true); scrollTo(0, 0); } else leave();
   }
   async function quit() {
     if (isNew) return void dropDraft();
@@ -522,6 +532,9 @@ addEventListener('appinstalled', () => { offer = null; refreshHome(); });
 
 // ---------- starting ----------
 addEventListener('hashchange', () => depth++);
+// A tap elsewhere, or Escape, closes an open filter.
+addEventListener('click', e => { for (const d of document.querySelectorAll('.drop[open]')) if (!d.contains(e.target)) d.open = false; });
+addEventListener('keydown', e => { const d = e.key === 'Escape' && document.querySelector('.drop[open]'); if (d) { d.open = false; d.firstChild.focus(); } });
 addEventListener('popstate', async () => {
   // Leaving the recording with the browser's Back keeps what was said.
   if (rec && location.hash !== '#record') return void finish();
