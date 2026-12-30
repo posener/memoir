@@ -20,6 +20,7 @@
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
+- The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, connecting
   Claude, installing, the text size, and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
@@ -64,7 +65,7 @@
 - "Connect to Claude" in the menu opens `connect.html`. Its button opens Claude's form for adding a connector, filled in. The
   person presses Add and Connect there, and then Allow back on `connect.html`, signed in to Memoir. Claude has no way to skip
   these. The page also gives the address, for when the form does not open.
-- Once connected, the menu says "Claude: Connected", and the page has a button that disconnects it. Signing out of the app
+- Once connected, the menu says "Connected to Claude", and the page has a button that disconnects it. Signing out of the app
   does not disconnect it.
 - Claude can do all that the app can with the data: search, read, add, edit and delete memos, and add, rename and remove
   people and tags. It cannot record, and it uses none of the day's AI requests, because it writes summaries itself.

@@ -223,7 +223,7 @@ setSize();
 function menu() {
   const open = to => () => { $dialog.close(); go(to); };
   const claude = h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } });
-  const tell = on => claude.replaceChildren(...(on ? ['Claude', h('span', {}, 'Connected')] : ['Connect to Claude']));
+  const tell = on => claude.replaceChildren(on ? 'Connected to Claude' : 'Connect to Claude');
   tell(Store.local('claude'));
   Store.claude.linked().then(tell, () => {}); // offline, it says what it last knew
   $dialog.onclose = draw;
