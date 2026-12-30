@@ -40,10 +40,15 @@ const home = () => { history.pushState(null, '', location.pathname); draw(); };
 const names = () => Store.live('person').sort((a, b) => a.data.name.localeCompare(b.data.name));
 const nameOf = id => { const p = Store.docs.get(id); return p && !p.gone ? p.data.name : null; };
 
+// The one dialog is a box in the middle, or the menu at the side. A tap beside the menu closes it.
+const plainDialog = () => { $dialog.className = ''; $dialog.removeAttribute('aria-label'); };
+$dialog.addEventListener('click', e => { const r = $dialog.getBoundingClientRect(); if ($dialog.className === 'side' && e.target === $dialog && (e.clientX < r.left || e.clientX > r.right)) $dialog.close(); });
+
 // A question in the page's own dialog. Resolves to the chosen answer's value, or undefined when it is dismissed.
 function ask(title, text, answers) {
   return new Promise(ok => {
     let said;
+    plainDialog();
     $dialog.replaceChildren(h('h2', {}, title), h('p', {}, text), h('div', { class: 'bar' }, answers.map(([label, value, kind]) => h('button', { class: 'btn ' + (kind || ''), onclick: () => { said = value; $dialog.close(); } }, label))));
     // The close event comes late, so one from before this question opened may still arrive.
     $dialog.onclose = () => { if (!$dialog.open) ok(said); };
@@ -222,7 +227,9 @@ function menu() {
   tell(Store.local('claude'));
   Store.claude.linked().then(tell, () => {}); // offline, it says what it last knew
   $dialog.onclose = draw;
-  $dialog.replaceChildren(h('h2', {}, 'Menu'),
+  $dialog.className = 'side';
+  $dialog.setAttribute('aria-label', 'Menu');
+  $dialog.replaceChildren(
     h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length)), claude,
       canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, 'Install as an app')),
     h('h3', { class: 'lab', id: 'size' }, 'Text size'),
@@ -230,8 +237,7 @@ function menu() {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z))),
-    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out')),
-    h('div', { class: 'bar' }, h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Close')));
+    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out')));
   if (!$dialog.open) $dialog.showModal();
 }
 // A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
@@ -253,6 +259,7 @@ const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ 
 function rename(title, name, save, ...more) {
   const box = h('input', { class: 'field', dir: 'auto', value: name, 'aria-label': 'Name', autocomplete: 'off', enterkeyhint: 'done' }), bad = h('p', { class: 'hint', role: 'alert' });
   $dialog.onclose = draw;
+  plainDialog();
   $dialog.replaceChildren(h('h2', {}, title), h('form', { onsubmit: async e => {
     e.preventDefault();
     let wrong;

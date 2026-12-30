@@ -129,7 +129,13 @@ dialog .bar .btn{flex:1 1 auto}
 .person{display:flex;gap:8px;align-items:center;padding:4px 0}
 .person .field{flex:1}
 /* the menu, and the lists of people and tags */
-.who{display:flex;align-items:center;gap:12px;margin-top:22px}
+/* the menu slides in from the side its button is on */
+dialog.side{margin:0 0 0 auto;width:min(320px,84vw);height:100dvh;max-height:none;border-radius:18px 0 0 18px;padding:calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 20px;transform:translateX(100%);transition:transform .22s ease-out,overlay .22s allow-discrete,display .22s allow-discrete}
+dialog.side[open]{transform:none;display:flex;flex-direction:column}
+@starting-style{dialog.side[open]{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){dialog.side{transition:none}}
+.side .list{border-top:0}
+.who{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:22px}
 .who p{flex:1;min-width:0;overflow-wrap:anywhere}
 .who .btn{flex:none}
 .sizes button{flex:1;min-height:42px;border-radius:9px;color:var(--soft);font-weight:600}

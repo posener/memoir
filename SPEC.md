@@ -20,8 +20,8 @@
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
-- The hamburger button opens the menu: People, Tags, connecting Claude, installing, the text size, and who is signed in, with
-  a sign out button beside the name.
+- The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, connecting
+  Claude, installing, the text size, and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
