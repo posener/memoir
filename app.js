@@ -162,7 +162,7 @@ function feed() {
   const years = new Map();
   for (const [d, ms] of days) { const y = d.slice(0, 4); years.set(y, [...(years.get(y) || []), dayBlock(d, ms)]); }
   const list = [...years].map(([y, blocks]) => h('section', {}, y !== dayOf().slice(0, 4) && h('h2', { class: 'year' }, F.year.format(new Date(+y, 0, 1))), blocks));
-  return frame('feed', installBar(), ...(list.length ? list : [none]));
+  return frame('feed', ...(list.length ? list : [none]));
 }
 function calendar() {
   month ??= (d => ({ y: d.getFullYear(), m: d.getMonth() }))(dateOf(picked));
@@ -574,7 +574,7 @@ function picker({ label, hint, list, chosen, add, change, phone }) {
 }
 
 // ---------- installing ----------
-// The menu, and on a phone the home page too, offer to install Memoir until it is installed. Chrome says when that is
+// The menu, and on a phone the sign-in page too, offer to install Memoir until it is installed. Chrome says when that is
 // possible, and does not while it is installed. iPhones never say, so there the button explains how, and can be put away.
 const agent = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
 const phone = apple || /Android/.test(agent);
