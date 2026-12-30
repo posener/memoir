@@ -547,8 +547,23 @@ addEventListener('popstate', async () => {
 });
 addEventListener('beforeunload', e => { if (rec) e.preventDefault(); });
 addEventListener('online', () => Store.sync());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) Store.sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { Store.sync(); lookForNew(); } });
 const editing = () => rec || form || $dialog.open;
+
+// An installed app can stay open for days, with no reload button. When it is opened again and a newer version has been
+// published, it loads that one, but never in the middle of something.
+let version = '', outdated = false;
+async function lookForNew() {
+  try {
+    const now = (await Promise.all(['./', 'app.js', 'store.js', 'lib.js'].map(async f => { const r = await fetch(f, { method: 'HEAD', cache: 'no-cache' }); if (!r.ok) throw r; return r.headers.get('etag'); }))).join();
+    outdated ||= !!version && now !== version;
+    version = now;
+  } catch { /* offline: next time */ }
+  renew();
+}
+const renew = () => { if (outdated && !editing() && !speaker && !location.hash.startsWith('#summary')) location.reload(); };
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'newer') { outdated = true; renew(); } }); // from sw.js
+
 Store.on({
   changed: what => { if (what === 'account') doorNote = 'You were signed out. Sign in again to go on. Nothing on this device was lost.'; if (what === 'account' ? !rec : !editing()) draw(); },
   trouble: t => { if (t !== notice) { notice = t; if (!editing()) draw(); } },
@@ -565,6 +580,7 @@ Store.on({
     draw();
   }
   Store.sync();
+  lookForNew();
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
