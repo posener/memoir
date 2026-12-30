@@ -76,6 +76,14 @@ section + section>.year{margin-top:14px}
 .memo time{display:block;font-size:14px;font-weight:600;color:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .chip{position:relative;z-index:1;min-height:32px;padding:3px 11px;border-radius:16px;background:var(--tint);font-size:15px;font-weight:600;max-width:100%;overflow-wrap:anywhere;text-align:start}
+.face{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover}
+.chip .face{margin-inline:-6px 6px;vertical-align:-5px}
+.pick .chip .face{width:26px;height:26px;margin-inline-start:-9px;vertical-align:-7px}
+.pick-row .face{width:36px;height:36px}
+span.face{display:grid;place-items:center;background:var(--tint);font-size:16px;font-weight:600;color:var(--soft)}
+.pic{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px}
+.pic .face{width:56px;height:56px}
+.pic .phone{margin:0}
 .chip.tag{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--soft)}
 .empty{padding:56px 10px;text-align:center;color:var(--soft)}
 .empty h2{font:600 25px/1.25 var(--ui);color:var(--ink);margin-bottom:8px}
@@ -189,6 +197,7 @@ dialog.side[open]{transform:none;display:flex;flex-direction:column}
 .list .row{display:flex;align-items:center;gap:6px}
 .pick-row{flex:1;min-width:0;width:100%;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;font-weight:600;overflow-wrap:anywhere}
 .pick-row bdi{min-width:0}
+.pick-row .face + bdi{flex:1;text-align:left}
 .pick-row span{flex:none;color:var(--soft);font-size:15px;font-weight:400}
 .list .icon{flex:none;color:var(--soft)}
 .list .icon svg{width:20px;height:20px}
@@ -228,6 +237,7 @@ html:not([data-size=Large]) .day>h2{font-size:12.5px}
 html:not([data-size=Large]) .day>h2 b{font-size:27px}
 html:not([data-size=Large]) .chips{gap:5px;margin-top:5px}
 html:not([data-size=Large]) .memo .chip{min-height:26px;padding:1px 9px;font-size:13px}
+html:not([data-size=Large]) .memo .face{width:18px;height:18px;margin-inline:-5px 5px;vertical-align:-4px}
 html:not([data-size=Large]) .sum{font-size:20px}
 html:not([data-size=Large]) .full,html:not([data-size=Large]) textarea{font-size:16px}
 html[data-size=Small] .memo a.open{font-size:13px;line-height:1.3}

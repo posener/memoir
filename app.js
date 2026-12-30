@@ -45,6 +45,12 @@ let rec = null;   // the recording under way
 const go = (to, replace) => { if (replace) { history.replaceState(null, '', to || './'); draw(); } else if (location.hash === to) draw(); else location.hash = to; };
 const home = () => { history.pushState(null, '', location.pathname); draw(); };
 const names = () => Store.live('person').sort((a, b) => a.data.name.localeCompare(b.data.name));
+// The small round photo of a person, when one came from the phone's contacts. On the People page, the first letter stands in for it.
+const face = (id, letter) => {
+  const d = Store.docs.get(id)?.data;
+  if (d?.photo?.startsWith('data:image/jpeg;base64,')) return h('img', { class: 'face', src: d.photo, alt: '' });
+  return letter && d?.name ? h('span', { class: 'face', 'aria-hidden': 'true' }, [...d.name][0]) : null;
+};
 const nameOf = id => { const p = Store.docs.get(id); return p && !p.gone ? p.data.name : null; };
 
 // The one dialog is a box in the middle, or the menu at the side. A tap beside the menu closes it.
@@ -142,7 +148,7 @@ function chips(d) {
   const people = (d.people || []).filter(nameOf);
   if (!people.length && !d.tags?.length) return null;
   const pick = f => () => { filter = { ...everything(), ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
-  return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ people: [p] }) }, nameOf(p))),
+  return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ people: [p] }) }, face(p), nameOf(p))),
     (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tags: [known(allTags(Store.live('memo')), t)] }) }, '#' + t)));
 }
 const cut = t => (t.length > 180 ? t.slice(0, 180).replace(/\s+\S*$/, '') + '…' : t);
@@ -337,13 +343,13 @@ function menu() {
 function listPage(title, rows, none, ...more) {
   return h('main', {},
     h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}, title)),
-    rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit }) => {
+    rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit, pic }) => {
       const n = Store.live('memo').filter(m => matches(m, find)).length;
-      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { ...everything(), ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
+      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { ...everything(), ...find }; home(); scrollTo(0, 0); } }, pic, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
         h('button', { class: 'icon', 'aria-label': `Edit ${name}`, onclick: edit }, icon('edit')));
     })) : h('p', { class: 'hint' }, none), ...more);
 }
-const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p) })), 'Nobody here yet. Add the people your memos are about.',
+const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p), pic: face(p.id, true) })), 'Nobody here yet. Add the people your memos are about.',
   h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); const name = new FormData(e.target).get('name'); e.target.reset(); addPerson(name); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
   'contacts' in navigator ? h('button', { class: 'btn phone', onclick: fromPhone }, icon('phone'), 'Add from phone contacts') : null);
 const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tags: [t] }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
@@ -363,16 +369,32 @@ function rename(title, name, save, ...more) {
   box.focus();
 }
 function editPerson(p) {
+  let photo = p.data.photo || '';
   rename('Edit person', p.data.name, async text => {
     const name = cleanName(text);
     if (!name) return 'Write a name.';
     if (known(names().filter(x => x.id !== p.id), name, x => x.data.name)) return `${name} is already in your list.`;
     const now = Store.docs.get(p.id);
-    if (name !== now.data.name) await Store.put('person', p.id, { ...now.data, name });
+    if (name === now.data.name && photo === (now.data.photo || '')) return;
+    const { photo: _, ...rest } = now.data;
+    await Store.put('person', p.id, { ...rest, name, ...(photo ? { photo } : {}) });
   }, h('button', { class: 'btn bad', type: 'button', onclick: async () => {
     if (await ask(`Remove ${p.data.name}?`, 'Your memos stay, but no longer show this person.', [['Keep', false], ['Remove', true, 'bad']])) await Store.put('person', p.id, {}, true);
     draw();
   } }, 'Remove'));
+  const bad = $dialog.querySelector('[role=alert]'), box = $dialog.querySelector('input'), pic = h('div', { class: 'pic' });
+  const paint = () => pic.replaceChildren(...[photo && h('img', { class: 'face', src: photo, alt: 'Photo' }),
+    'contacts' in navigator && h('button', { class: 'btn phone', type: 'button', onclick: async () => {
+      const [c] = await contacts(false);
+      if (!c) return;
+      if (c.name) box.value = c.name;
+      photo = c.photo || photo;
+      bad.textContent = '';
+      paint();
+    } }, icon('phone'), 'Choose from contacts'),
+    photo && h('button', { class: 'link', type: 'button', onclick: () => { photo = ''; paint(); } }, 'Remove photo')].filter(Boolean));
+  paint();
+  box.after(pic);
 }
 function editTag(tag) {
   rename('Edit tag', tag, async text => {
@@ -386,14 +408,36 @@ function editTag(tag) {
     filter.tags = renameTag(filter.tags, tag, other || name);
   });
 }
-async function addPerson(text) {
+async function addPerson(text, photo) {
   const name = cleanName(String(text || ''));
   if (!name) return null;
   const old = known(names(), name, p => p.data.name);
-  return old?.id || (await Store.put('person', Store.newId(), { name })).id;
+  if (old && (!photo || photo === old.data.photo)) return old.id;
+  return (await Store.put('person', old?.id || Store.newId(), { ...old?.data, name, ...(photo ? { photo } : {}) })).id;
+}
+// The browser shows the contacts, and gives only what is chosen there, once. It has no lasting link to a contact.
+async function contacts(multiple) {
+  try {
+    const can = await navigator.contacts.getProperties?.().catch(() => []) || [];
+    const got = await navigator.contacts.select(can.includes('icon') ? ['name', 'icon'] : ['name'], { multiple });
+    return await Promise.all(got.map(async c => ({ name: cleanName(c.name?.[0] || ''), photo: await small(c.icon?.[0]) })));
+  } catch { return []; }
 }
 async function fromPhone() {
-  try { const got = []; for (const c of await navigator.contacts.select(['name'], { multiple: true })) { const id = await addPerson(c.name?.[0]); if (id) got.push(id); } return got; } catch { return []; }
+  const got = [];
+  for (const c of await contacts(true)) { const id = await addPerson(c.name, c.photo); if (id) got.push(id); }
+  return got;
+}
+// A photo as a square of 96 dots, small enough to be kept with the name.
+async function small(blob) {
+  if (!blob) return '';
+  try {
+    const img = await createImageBitmap(blob), side = Math.min(img.width, img.height), can = h('canvas', { width: 96, height: 96 });
+    const pen = can.getContext('2d');
+    pen.fillStyle = '#fff'; pen.fillRect(0, 0, 96, 96);
+    pen.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+    return can.toDataURL('image/jpeg', .85);
+  } catch { return ''; }
 }
 async function signOut() {
   await Store.sync();
@@ -616,7 +660,7 @@ function picker({ label, hint, list, chosen, add, change, phone }) {
   function paint() {
     const q = box.value.trim().replace(/^#/, '').toLocaleLowerCase(), all = list();
     const rest = all.filter(([id, n]) => !chosen.includes(id) && n.toLocaleLowerCase().includes(q));
-    row.replaceChildren(...[...all.filter(([id]) => chosen.includes(id)), ...rest.slice(0, 14)].map(([id, n]) => h('button', { class: 'chip', dir: 'auto', 'aria-pressed': String(chosen.includes(id)), onclick: () => turn(id) }, n)));
+    row.replaceChildren(...[...all.filter(([id]) => chosen.includes(id)), ...rest.slice(0, 14)].map(([id, n]) => h('button', { class: 'chip', dir: 'auto', 'aria-pressed': String(chosen.includes(id)), onclick: () => turn(id) }, face(id), n)));
     row.hidden = !row.children.length;
     plus.hidden = !q;
   }

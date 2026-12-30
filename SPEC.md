@@ -14,7 +14,10 @@
 - A memo has a date (today unless changed), an optional time, any number of people and any number of tags. In the form, the box
   that finds or adds a person or a tag stands beside the title, and the choices are below it.
 - People are the app's own list, added while editing a memo or on the People page. Where the browser allows it
-  (Chrome on Android), names can be taken from the phone's contacts. Only the name is kept.
+  (Chrome on Android), people can be added from the phone's contacts, with their photo if the contact has one. Editing a person has
+  "Choose from contacts", which takes the name and photo of a contact, and "Remove photo". Only the name and a photo of 96 by 96
+  dots are kept. There is no lasting link: the browser gives a contact once, when it is chosen.
+- A person's photo shows beside the name on memos, in the form and on the People page.
 - A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
 - Deleting asks first and cannot be undone.
 
