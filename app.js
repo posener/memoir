@@ -1,7 +1,7 @@
 // The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #summary, #record, #review
 // (a new memo, recorded or written), #memo/<id> and #edit/<id>.
 import * as Store from './store.js';
-import { canLock, lockOn, turnOn, turnOff, guard } from './lock.js';
+import { canLock, lockOn, turnOn, turnOff, guard, locked } from './lock.js';
 import { Recorder, toWav } from './recorder.js';
 import { Speaker, can as canSpeak } from './speaker.js';
 import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays, gather, newestFirst, hasWords, dirOf } from './lib.js';
@@ -764,7 +764,9 @@ function picker({ label, hint, list, chosen, add, change, phone, more }) {
     const id = typed.trim() && await add(typed);
     if (!id) return;
     if (!chosen.includes(id)) chosen.push(id);
-    change(); paint(); box.focus();
+    change(); paint();
+    // Ready for the next one, unless the person has moved on meanwhile.
+    if ([box, plus, document.body].includes(document.activeElement)) box.focus();
   }
   function paint() {
     const q = box.value.trim().replace(/^#/, '').toLocaleLowerCase(), all = list();
@@ -838,7 +840,8 @@ async function lookForNew() {
   } catch { /* offline: next time */ }
   renew();
 }
-const renew = () => { if (outdated && !editing() && !speaker && !location.hash.startsWith('#summary')) location.reload(); };
+const renew = () => { if (outdated && !locked() && !editing() && !speaker && !location.hash.startsWith('#summary')) location.reload(); };
+addEventListener('unlocked', () => renew()); // not while the device is asking
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'newer') { outdated = true; renew(); } }); // from sw.js
 
 Store.on({

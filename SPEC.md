@@ -45,7 +45,8 @@
 - "Screen lock" in the menu is a switch, off at first and kept on the device. It shows where the device can check who holds it: a
   fingerprint, a face, or the device's own PIN or password. Switching it on or off asks for that check.
 - While it is on, Memoir opens covered, with only "Unlock", and asks at once where the browser allows it. It locks again after a minute out
-  of sight. Loading the page again within the minute does not ask. Recording and reading aloud go on behind the cover.
+  of sight. Loading the page again within the minute does not ask. A new window
+  always asks. Recording and reading aloud go on behind the cover.
 - It covers `connect.html` too, so Claude cannot be connected while Memoir is locked.
 - It hides the memos, and does not encrypt the copy on the device. Someone who can use the person's Google account on the device can
   still sign in again. The way back in when the check does not work is to clear the site's data and sign in again.

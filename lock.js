@@ -15,11 +15,14 @@ const recent = t => t > 0 && Date.now() - t >= 0 && Date.now() - t < AWAY;
 export const canLock = async () => { try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; } };
 export const lockOn = () => !!local('lock');
 
-let asking = null; // the check that is on the screen; a new one replaces it
+let asking = null, ended = 0; // the check that is on the screen, and when the last one ended; a new one replaces it
 async function check() {
   asking?.abort();
   const mine = asking = new AbortController();
-  const got = await navigator.credentials.get({ signal: mine.signal, publicKey: { challenge: random(32), timeout: 120e3, userVerification: 'required', allowCredentials: [{ type: 'public-key', id: bytes(local('lock')), transports: ['internal'] }] } });
+  let got;
+  try {
+    got = await navigator.credentials.get({ signal: mine.signal, publicKey: { challenge: random(32), timeout: 120e3, userVerification: 'required', allowCredentials: [{ type: 'public-key', id: bytes(local('lock')), transports: ['internal'] }] } });
+  } finally { if (asking === mine) { asking = null; ended = Date.now(); } }
   // The third bit says that the device checked who it is, not only that someone touched it.
   if (!got || !(new Uint8Array(got.response.authenticatorData)[32] & 4)) throw new Error('Not checked.');
 }
@@ -65,6 +68,7 @@ document.body.append(cover);
 const say = t => { cover.querySelector('[role=status]').textContent = t; };
 
 let open = recent(seen());
+export const locked = () => on() && !open;
 async function unlock(byHand) {
   say('');
   const mine = check();
@@ -75,6 +79,7 @@ async function unlock(byHand) {
   open = true;
   document.documentElement.classList.remove('locked');
   cover.close();
+  dispatchEvent(new Event('unlocked'));
 }
 cover.querySelector('button').onclick = () => unlock(true);
 cover.addEventListener('cancel', e => e.preventDefault());
@@ -87,7 +92,8 @@ export function guard(ask = true) {
   document.documentElement.classList.add('locked');
   // Shown last, so that it is above any other dialog.
   if (!cover.open) { say(''); cover.showModal(); }
-  if (ask && !document.hidden) unlock(false);
+  // The device's own question can take the page out of sight. When it comes back from a refusal, it does not ask again by itself.
+  if (ask && !document.hidden && !asking && Date.now() - ended > 1500) unlock(false);
 }
 // A dialog that opens meanwhile, such as after a trip to Google, would lie above the cover and block it.
 new MutationObserver(all => { if (cover.open && all.some(m => m.target !== cover && m.target.localName === 'dialog' && m.target.open)) { cover.close(); cover.showModal(); } }).observe(document.body, { subtree: true, attributeFilter: ['open'] });
