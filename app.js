@@ -279,7 +279,7 @@ async function cutClaude() {
 }
 function menu() {
   const open = to => () => { $dialog.close(); go(to); };
-  const claude = h('div', { class: 'low' });
+  const claude = h('div');
   const tell = on => claude.replaceChildren(on
     ? h('div', { class: 'pick-row' }, icon('claude'), h('bdi', {}, 'Connected to Claude'), h('button', { class: 'btn', onclick: cutClaude }, 'Disconnect'))
     : h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } }, icon('claude'), h('bdi', {}, 'Connect to Claude')));
@@ -294,8 +294,7 @@ function menu() {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z)))),
-    canInstall() && h('div', { class: 'list' }, h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app'))),
-    claude,
+    h('div', { class: 'low' }, canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app')), claude),
     h('div', { class: 'who' }, icon('user'), h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
 }

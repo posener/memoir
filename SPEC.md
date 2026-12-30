@@ -29,8 +29,8 @@
 - The feed, the calendar and the rows of the menu have icons. The two views show only the icon. The app's
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
-- The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, the
-  text size and installing. At the bottom are connecting Claude and who is signed in, with a sign out button beside the name.
+- The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags and the
+  text size. At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
