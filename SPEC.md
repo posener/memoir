@@ -9,10 +9,12 @@
   then. If that fails, it is saved without one. One left with nothing in it is not kept.
 - After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
 - Transcript and summary can both be edited, before saving and later. "Regenerate" writes the summary again from
-  the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
+  the current transcript, or "Write summary" when there is none, a button with an icon. "Undo" brings the earlier one back. A note shows when the transcript changed after
   the summary was written.
 - A memo has a date (today unless changed), an optional time, any number of people and any number of tags. In the form, the box
-  that finds or adds a person or a tag stands beside the title, and the choices are below it.
+  that finds or adds a person or a tag stands beside the title, and the choices are below it. Of the people, only those on the memo show until something is typed. Then all
+  the people that fit show, and after them the Google contacts that fit and are not in the list, when Google Contacts is connected.
+  Choosing a contact adds a person linked to it. Last comes adding what was typed as a new person, unless someone has that name.
 - People are the app's own list, added while editing a memo or on the People page. Where the browser allows it
   (Chrome on Android), people can be added from the phone's contacts, with their photo if the contact has one. Editing a person has
   "Choose from contacts", which takes the name and photo of a contact, and "Remove photo". Only the name and a photo of 96 by 96
@@ -24,7 +26,7 @@
 ## Google Contacts
 
 - The People page has "Connect Google Contacts". It takes the person to Google's page and back, to allow reading the contacts
-  saved in a Google account, only reading. People are then linked to the one contact with the same name.
+  saved in a Google account, only reading. People are then linked to the one contact with the same name, and so is a person added later.
 - A linked person has a contact icon beside the pencil, which opens the contact in Google Contacts in a new tab. The name and photo
   follow the contact. A name that another person in the list already has is not taken.
 - In "Edit person" a linked person's name is fixed. There are "Choose another contact" and "Unlink", which keeps the name and
@@ -33,8 +35,9 @@
 - The contacts are read again when People is opened, at most once a day, and with "Check now". This is a short trip to Google's page
   and back, because Memoir keeps no key to the contacts. It is skipped while reading aloud.
 - "Disconnect", which asks first, removes all links and keeps names and photos. Connecting is per device, but the links are on all of them.
-- Only a linked contact's ID, name, photo and the photo's address are kept. The rest of the contacts stay in the open page's memory and are
-  never sent to the server.
+- Only a linked contact's ID, name, photo and the photo's address are kept. The names, IDs and
+  photo addresses of the other contacts are kept on the device until the next check, to offer them in a memo's form. They are never
+  sent to the server, and go away with "Disconnect" and signing out.
 - The browser asks Google directly, with the People API of the project `memoir-519301`. Google shows a warning that the app is not verified.
 
 ## Views

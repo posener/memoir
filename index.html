@@ -134,12 +134,16 @@ html .one.one .chips{gap:7px;margin-top:14px}
 .lab{display:block;font-size:17px;font-weight:700;margin:22px 0 6px}
 .labrow{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
 .labrow .lab{margin:0 0 6px}
+.redo{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.redo .btn{min-height:40px;padding:4px 13px;display:flex;align-items:center;gap:8px}
 textarea,.field{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
 textarea{font:400 18.5px/1.5 var(--memo),var(--ui);resize:vertical;display:block;field-sizing:content;min-height:84px}
 textarea.long{min-height:190px}
 .field{height:48px;min-width:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .pick .chip{min-height:38px;padding:5px 14px}
+.pick .chip.other{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.pick .chip.other svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;margin-inline:-3px 7px;vertical-align:-4px;color:var(--soft)}
 .pick .chip[aria-pressed=true]{background:var(--deep);color:var(--on);box-shadow:none}
 .pick{margin-top:18px}
 .pick .lab{flex:none;margin:0;min-width:56px}

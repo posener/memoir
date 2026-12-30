@@ -110,6 +110,7 @@ async function wipe() {
   local('google', null);
   await tx('docs', 'readwrite', s => s.clear());
   await meta.set('draft', null);
+  await meta.set('book', null);
 }
 export const unsent = () => [...docs.values()].filter(d => d.dirty).length;
 export async function signOut() {
@@ -159,9 +160,10 @@ export const newId = () => crypto.randomUUID();
 export async function put(kind, id, data, gone = false) {
   // Always newer than the copy it replaces, even when this device's clock is behind.
   const last = Math.max(Date.now(), (docs.get(id)?.last || 0) + 1);
-  const doc = { id, kind, data: gone ? {} : data, last, gone, dirty: true };
-  await tx('docs', 'readwrite', s => s.put(doc));
+  const doc = { id, kind, data: gone ? {} : data, last, gone, dirty: true }, was = docs.get(id);
+  // In memory first, so that a sync running meanwhile sees that its copy is no longer the latest.
   docs.set(id, doc);
+  try { await tx('docs', 'readwrite', s => s.put(doc)); } catch (e) { if (docs.get(id) === doc) { if (was) docs.set(id, was); else docs.delete(id); } throw e; }
   changed('docs');
   sync();
   return doc;
@@ -180,9 +182,9 @@ export async function sync() {
         await call('/docs', { docs: some.map(({ dirty, ...d }) => d) });
         mine();
         // A record changed again meanwhile stays marked.
-        const sent = some.filter(d => docs.get(d.id) === d).map(d => ({ ...d, dirty: false }));
+        const now = some.filter(d => docs.get(d.id) === d), sent = now.map(d => ({ ...d, dirty: false }));
         await tx('docs', 'readwrite', s => { for (const d of sent) s.put(d); });
-        for (const d of sent) docs.set(d.id, d);
+        sent.forEach((d, i) => { if (docs.get(d.id) === now[i]) docs.set(d.id, d); });
       }
       let news = false;
       for (let more = true; more;) {
@@ -190,7 +192,7 @@ export async function sync() {
         mine();
         const take = got.docs.filter(d => newer(docs.get(d.id), d));
         await tx('docs', 'readwrite', s => { for (const d of take) s.put(d); });
-        for (const d of take) { if (docs.get(d.id)?.last !== d.last) news = true; docs.set(d.id, d); }
+        for (const d of take) { if (!newer(docs.get(d.id), d)) continue; if (docs.get(d.id)?.last !== d.last) news = true; docs.set(d.id, d); }
         local('seq', got.seq);
         more = got.more;
       }

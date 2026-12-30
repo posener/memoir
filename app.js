@@ -15,7 +15,7 @@ const SVG = {
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', phone: '<rect x="6.500" y="3" width="11" height="18" rx="2.500"/><path d="M10.500 17.800h3"/>', font: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
-  contact: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.200 17c.5-2.200 2.400-3.400 4.800-3.400s4.300 1.200 4.800 3.400"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', contact: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.200 17c.5-2.200 2.400-3.400 4.800-3.400s4.300 1.200 4.800 3.400"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -359,7 +359,7 @@ const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ 
 // ---------- Google Contacts ----------
 // A person can be linked to a contact of the person's Google account. The name and the photo then follow the contact.
 // Reading the contacts takes a short trip to Google's page and back, at most once a day when People is opened, or
-// with the button. The list of contacts stays in this page's memory only.
+// with the button. The list of contacts is kept on this device only, so that a memo's form can offer them.
 let book = null, bookNote = '';
 function googleBox() {
   const on = Store.local('google'), linked = names().filter(p => p.data.google).length;
@@ -372,11 +372,12 @@ async function unhook() {
   for (const p of names()) if ('google' in p.data) { const { google, googlePhoto, ...rest } = p.data; await Store.put('person', p.id, rest); }
   Store.local('google', null);
   book = null; bookNote = '';
+  await Store.meta.set('book', null);
   draw();
 }
 function checkDaily() {
   const on = Store.local('google');
-  if (!on || !navigator.onLine || rec || speaker || Date.now() - (on.tried || 0) < 864e5) return;
+  if (!on || !navigator.onLine || rec || speaker || Date.now() - (on.tried || 0) < (book ? 864e5 : 3e5)) return;
   Store.local('google', { ...on, tried: Date.now() });
   Store.goContacts({ quiet: true });
 }
@@ -386,6 +387,7 @@ async function fromGoogle({ key, sub, wrong, then }) {
   say('Reading your Google contacts…');
   try {
     book = await Store.readContacts(key);
+    Store.meta.set('book', book).catch(() => {});
     Store.local('google', { sub, at: Date.now(), tried: Date.now() });
     // Linked people follow their contact. The others are linked to the one contact of the same name, unless unlinked by hand.
     for (const p of names()) {
@@ -397,16 +399,24 @@ async function fromGoogle({ key, sub, wrong, then }) {
   const p = then && Store.docs.get(then);
   if (p && !p.gone && !editing()) chooseContact(p);
 }
+// The contacts that fit the typed words and are not people in the list yet. Choosing one adds a person linked to it.
+function contactsLike(words) {
+  if (!book || !Store.local('google')) return [];
+  const mine = names(), begins = c => (c.name.toLocaleLowerCase().startsWith(words) ? 0 : 1);
+  return book.filter(c => hasWords(c.name, words) && !holder(c) && !known(mine, cleanName(c.name), p => p.data.name))
+    .sort((a, b) => begins(a) - begins(b) || a.name.localeCompare(b.name)).slice(0, 30).map(c => [c.name, () => addPerson(c.name, '', c)]);
+}
 const only = list => (list.length === 1 ? list[0] : null);
-const holder = (c, p) => names().find(x => x.id !== p.id && x.data.google && (x.data.google === c.id || c.old.includes(x.data.google)));
+const holder = (c, p) => names().find(x => x.id !== p?.id && x.data.google && (x.data.google === c.id || c.old.includes(x.data.google)));
 async function link(p, c) {
-  const name = cleanName(c.name), taken = known(names().filter(x => x.id !== p.id), name, x => x.data.name), data = { ...Store.docs.get(p.id).data, google: c.id };
+  const now = () => Store.docs.get(p.id).data;
+  const photo = c.photo && c.photo !== now().googlePhoto ? await fetch(c.photo, { referrerPolicy: 'no-referrer' }).then(r => (r.ok ? r.blob() : null)).then(small).catch(() => '') : '';
+  if (Store.docs.get(p.id).gone) return;
+  const name = cleanName(c.name), taken = known(names().filter(x => x.id !== p.id), name, x => x.data.name), data = { ...now(), google: c.id };
   if (name && !taken) data.name = name;
-  if (c.photo && c.photo !== data.googlePhoto) {
-    const photo = await fetch(c.photo, { referrerPolicy: 'no-referrer' }).then(r => (r.ok ? r.blob() : null)).then(small).catch(() => '');
-    if (photo) Object.assign(data, { photo, googlePhoto: c.photo });
-  } else if (!c.photo && data.googlePhoto) { delete data.photo; delete data.googlePhoto; }
-  if (JSON.stringify(data) !== JSON.stringify(Store.docs.get(p.id).data)) await Store.put('person', p.id, data);
+  if (photo) Object.assign(data, { photo, googlePhoto: c.photo });
+  else if (!c.photo && data.googlePhoto) { delete data.photo; delete data.googlePhoto; }
+  if (JSON.stringify(data) !== JSON.stringify(now())) await Store.put('person', p.id, data);
 }
 function chooseContact(p) {
   const list = h('div', { class: 'list' }), bad = h('p', { class: 'hint', role: 'alert' });
@@ -490,12 +500,16 @@ function editTag(tag) {
     filter.tags = renameTag(filter.tags, tag, other || name);
   });
 }
-async function addPerson(text, photo) {
+async function addPerson(text, photo, contact) {
   const name = cleanName(String(text || ''));
   if (!name) return null;
   const old = known(names(), name, p => p.data.name);
   if (old && (!photo || photo === old.data.photo)) return old.id;
-  return (await Store.put('person', old?.id || Store.newId(), { ...old?.data, name, ...(photo ? { photo } : {}) })).id;
+  // A new person is linked at once when one contact has this name. The photo comes a moment later.
+  const c = old ? null : contact ? contact : book && Store.local('google') ? only(book.filter(c => known([c], name, x => cleanName(x.name)))) : null, free = c && !holder(c);
+  const p = await Store.put('person', old?.id || Store.newId(), { ...old?.data, name, ...(photo ? { photo } : {}), ...(free ? { google: c.id } : {}) });
+  if (free) link(p, c).then(() => form?.faces?.());
+  return p.id;
 }
 // The browser shows the contacts, and gives only what is chosen there, once. It has no lasting link to a contact.
 async function contacts(multiple) {
@@ -651,10 +665,10 @@ function editor(d, memo) {
   const kept = () => { if (isNew) { clearTimeout(late); late = setTimeout(() => { if (draft === d) keepDraft(); }, 400); } };
   const text = h('textarea', { id: 'text', value: v.text, oninput: () => { v.text = text.value; v.stale = !!v.summary; kept(); refresh(); } });
   const sum = h('textarea', { id: 'sum', value: v.summary, oninput: () => { v.summary = sum.value; undo = null; kept(); refresh(); } });
-  const redo = h('button', { class: 'link', onclick: () => write() }), back = h('button', { class: 'link', onclick: () => { v.summary = sum.value = undo; undo = null; kept(); refresh(); } }, 'Undo');
+  const redoText = h('span'), redo = h('button', { class: 'btn', onclick: () => write() }, icon('sum'), redoText), back = h('button', { class: 'link', onclick: () => { v.summary = sum.value = undo; undo = null; kept(); refresh(); } }, 'Undo');
   const say = h('p', { class: 'hint', role: 'status' }), hearNote = h('div', { class: 'note', role: 'status' });
   const save = h('button', { class: 'btn main', onclick: keep }, 'Save');
-  const sumPart = [h('div', { class: 'labrow' }, h('label', { class: 'lab', for: 'sum' }, 'Summary'), h('span', {}, back, ' ', redo)), sum, say];
+  const sumPart = [h('div', { class: 'labrow' }, h('label', { class: 'lab', for: 'sum' }, 'Summary'), h('div', { class: 'redo' }, back, redo)), sum, say];
   const textPart = [h('label', { class: 'lab', for: 'text' }, v.typed ? 'Text' : 'Transcript'), text];
   if (v.typed) { text.className = 'long'; text.placeholder = 'What happened?'; sum.placeholder = 'Written for you when you save, unless you write one.'; }
   const body = h('div', {}, v.typed ? [...textPart, ...sumPart] : [...sumPart, ...textPart]);
@@ -690,7 +704,7 @@ function editor(d, memo) {
     body.hidden = wait || silent;
     text.dir = sum.dir = sideOf(v);
     sum.disabled = busy;
-    redo.textContent = v.summary ? 'Regenerate' : 'Write summary';
+    redoText.textContent = v.summary ? 'Regenerate' : 'Write summary';
     redo.disabled = busy || !v.text.trim();
     back.hidden = !undo || busy;
     say.className = 'hint' + (busy ? ' busy' : '');
@@ -722,31 +736,38 @@ function editor(d, memo) {
     h('div', { class: 'two' },
       h('div', {}, h('label', { class: 'lab', for: 'date' }, 'Date'), h('input', { class: 'field', type: 'date', id: 'date', required: true, value: v.date, onchange: e => { if (!e.target.value) e.target.value = v.date; v.date = e.target.value; kept(); } })),
       h('div', {}, h('label', { class: 'lab', for: 'time' }, 'Time (optional)'), h('input', { class: 'field', type: 'time', id: 'time', value: v.time || '', onchange: e => { v.time = e.target.value; kept(); } }))),
-    picker({ label: 'People', hint: 'Find or add a person', list: () => names().map(p => [p.id, p.data.name]), chosen: v.people, add: addPerson, change: kept, phone: true }),
+    picker({ label: 'People', hint: 'Find or add a person', list: () => names().map(p => [p.id, p.data.name]), chosen: v.people, add: addPerson, change: kept, phone: true, more: contactsLike }),
     picker({ label: 'Tags', hint: 'Find or add a tag', list: () => [...new Set([...v.tags, ...allTags(Store.live('memo'))])].map(t => [t, '#' + t]), chosen: v.tags, add: async t => known([...v.tags, ...allTags(Store.live('memo'))], cleanTag(t)) || cleanTag(t), change: kept }),
     h('div', { class: 'bar' }, h('button', { class: 'btn' + (isNew ? ' bad' : ''), onclick: quit }, isNew ? 'Discard' : 'Cancel'), save));
 }
 
 // Chips to switch on and off, with a box that narrows the list and adds what is missing.
-function picker({ label, hint, list, chosen, add, change, phone }) {
+// more: other choices for what is typed, not in the list yet, each [name, what adds it]. With it, nothing but what is chosen
+// shows until something is typed.
+function picker({ label, hint, list, chosen, add, change, phone, more }) {
   const box = h('input', { class: 'field', dir: 'auto', placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', oninput: paint, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); put(); } } });
   const row = h('div', { class: 'chips' }), plus = h('button', { class: 'btn', onclick: () => put() }, 'Add');
-  const turn = id => { const i = chosen.indexOf(id); if (i < 0) chosen.push(id); else chosen.splice(i, 1); change(); paint(); };
+  const turn = id => { const i = chosen.indexOf(id); if (i < 0) chosen.push(id); else chosen.splice(i, 1); if (more && i < 0) { box.value = ''; box.focus(); } change(); paint(); };
   async function put() {
-    const id = box.value.trim() && await add(box.value);
+    // The box is emptied at once, so what is typed next is not lost.
+    const typed = box.value;
+    box.value = '';
+    const id = typed.trim() && await add(typed);
     if (!id) return;
     if (!chosen.includes(id)) chosen.push(id);
-    box.value = '';
     change(); paint(); box.focus();
   }
   function paint() {
     const q = box.value.trim().replace(/^#/, '').toLocaleLowerCase(), all = list();
-    const rest = all.filter(([id, n]) => !chosen.includes(id) && n.toLocaleLowerCase().includes(q));
-    row.replaceChildren(...[...all.filter(([id]) => chosen.includes(id)), ...rest.slice(0, 14)].map(([id, n]) => h('button', { class: 'chip', dir: 'auto', 'aria-pressed': String(chosen.includes(id)), onclick: () => turn(id) }, face(id), n)));
+    const rest = more && !q ? [] : all.filter(([id, n]) => !chosen.includes(id) && (more ? hasWords(n, q) : n.toLocaleLowerCase().includes(q)));
+    row.replaceChildren(...[...all.filter(([id]) => chosen.includes(id)), ...(more ? rest : rest.slice(0, 14))].map(([id, n]) => h('button', { class: 'chip', dir: 'auto', 'aria-pressed': String(chosen.includes(id)), onclick: () => turn(id) }, face(id), n)),
+      ...(more && q ? more(q) : []).map(([n, get]) => h('button', { class: 'chip other', dir: 'auto', title: 'From Google Contacts', onclick: async () => turn(await get()) }, icon('contact'), n)),
+      ...(more && q && !all.some(([, n]) => known([n], box.value.trim())) ? [h('button', { class: 'chip other', dir: 'auto', onclick: () => put() }, icon('plus'), `Add “${cleanName(box.value)}”`)] : []));
     row.hidden = !row.children.length;
-    plus.hidden = !q;
+    plus.hidden = !!more || !q;
   }
   paint();
+  if (more && form) form.faces = paint;
   return h('section', { class: 'pick' }, h('div', { class: 'person' }, h('h2', { class: 'lab' }, label), box, plus), row,
     phone && 'contacts' in navigator ? h('button', { class: 'btn phone', onclick: async () => { for (const id of await fromPhone()) if (!chosen.includes(id)) chosen.push(id); change(); paint(); } }, icon('phone'), 'Add from phone contacts') : null);
 }
@@ -817,7 +838,7 @@ Store.on({
 (async () => {
   // Draw at once, so a slow answer from the server never leaves an empty page.
   if (location.hash.includes('state=')) doorNote = 'Signing in…';
-  try { await Store.load(); draft = (await Store.meta.get('draft')) || null; } catch { notice = 'This browser is not keeping data, so memos may not be saved here. A private window can cause this.'; }
+  try { await Store.load(); draft = (await Store.meta.get('draft')) || null; book = (await Store.meta.get('book')) || null; } catch { notice = 'This browser is not keeping data, so memos may not be saved here. A private window can cause this.'; }
   const back = location.hash.includes('state=');
   if (back) $app.replaceChildren(Store.account ? h('p', { class: 'hint', role: 'status', style: 'padding:24px 0' }, 'Coming back from Google…') : door()); else draw();
   let google;
