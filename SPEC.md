@@ -52,7 +52,8 @@
 - Summarize opens a page with one summary of about 150 words or less, put together by subject, in the language of most of
   the memos. It is not saved. "Read aloud" reads it. When the memos are too long together, the newest are sent in full and
   older ones by their summaries; the page says how many are covered when some are left out.
-- Listen reads the transcripts one after another, newest first, each after its date. The player at the bottom has back,
+- Listen reads the summaries of the memos one after another, newest first, each after its date. A memo without a summary has its
+  transcript read. The player at the bottom has back,
   play or pause, next and stop. It is there only while reading or paused, on every screen, and goes away at the end. Back starts the memo again, or goes to the one
   before within its first three seconds. It takes the record button's place while it is open. Recording stops it.
 - The voice is the device's own (the browser's speech synthesis), because recordings are not kept. The language is told by
