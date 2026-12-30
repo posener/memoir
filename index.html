@@ -31,9 +31,9 @@ h1,h2,h3,p{margin:0}
 .top h1{font:700 27px/1 var(--read);margin-inline-end:auto}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:hover{background:var(--tint)}
-.icon svg,.rec svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon svg,.rec svg,.tabs svg,.side svg,.acts svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs{display:flex;background:var(--tint);border-radius:12px;padding:3px}
-.tabs a{padding:7px 14px;border-radius:9px;color:var(--soft);text-decoration:none;font-weight:600;line-height:1.4}
+.tabs a{display:grid;place-items:center;width:52px;height:38px;border-radius:9px;color:var(--soft);text-decoration:none;font-weight:600;line-height:1.4}
 .tabs a[aria-current]{background:var(--card);color:var(--ink)}
 .filters{display:flex;gap:8px;padding-bottom:10px}
 .drop{flex:1 1 0;min-width:0;position:relative}
@@ -44,7 +44,7 @@ h1,h2,h3,p{margin:0}
 .drop[open] summary::after{margin-top:4px;transform:rotate(225deg)}
 .drop summary.set{border-color:var(--deep);font-weight:600}
 .drop-list{position:absolute;z-index:7;top:48px;inset-inline-start:0;width:max(100%,min(260px,calc(100vw - 36px)));max-height:min(380px,55dvh);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 0;box-shadow:0 10px 30px #0b151940}
-.drop:last-child .drop-list{inset-inline:auto 0}
+.drop + .drop .drop-list{inset-inline:auto 0}
 .drop-list label{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;cursor:pointer}
 .drop-list label:hover{background:var(--tint)}
 .drop-list bdi{min-width:0;overflow-wrap:anywhere}
@@ -132,15 +132,20 @@ dialog .bar .btn{flex:1 1 auto}
 .person .field{flex:1}
 /* the menu, and the lists of people and tags */
 /* the menu slides in from the side its button is on */
-dialog.side{margin:0 0 0 auto;width:min(320px,84vw);height:100dvh;max-height:none;border-radius:18px 0 0 18px;padding:calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 20px;transform:translateX(100%);transition:transform .22s ease-out,overlay .22s allow-discrete,display .22s allow-discrete}
+dialog.side{margin:0 0 0 auto;width:min(350px,90vw);height:100dvh;max-height:none;border-radius:18px 0 0 18px;padding:calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) 20px;transform:translateX(100%);transition:transform .22s ease-out,overlay .22s allow-discrete,display .22s allow-discrete}
 dialog.side[open]{transform:none;display:flex;flex-direction:column}
 @starting-style{dialog.side[open]{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){dialog.side{transition:none}}
 .side .list{border-top:0}
+.side svg{flex:none;width:22px;height:22px;color:var(--soft)}
+.side .pick-row bdi{flex:1}
+.size{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:62px}
+@media (max-width:379px){.side.side{padding-inline:14px calc(14px + env(safe-area-inset-right))}.size{column-gap:8px}.size .sizes button{padding:0 6px;font-size:14px}}
+.size h3{flex:1;font-size:17px;font-weight:600;white-space:nowrap}
 .who{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:22px}
 .who p{flex:1;min-width:0;overflow-wrap:anywhere}
 .who .btn{flex:none}
-.sizes button{flex:1;min-height:42px;border-radius:9px;color:var(--soft);font-weight:600}
+.sizes button{padding:0 9px;min-height:38px;font-size:15px;border-radius:9px;color:var(--soft);font-weight:600}
 .sizes button[aria-pressed=true]{background:var(--card);color:var(--ink)}
 .list{border-top:1px solid var(--line)}
 .list .row,nav.list .pick-row{border-bottom:1px solid var(--line)}
@@ -151,9 +156,10 @@ dialog.side[open]{transform:none;display:flex;flex-direction:column}
 .list .icon{flex:none;color:var(--soft)}
 .list .icon svg{width:20px;height:20px}
 /* what can be done with the memos the filter shows, and the player that reads them */
-.acts{display:flex;gap:18px;margin:-8px 0 0}
-.acts .link{text-decoration:none}
-.acts .clear{margin-inline-start:auto;text-decoration:underline}
+.acts{display:flex;gap:8px;padding-bottom:12px}
+.acts .btn{flex:1 1 0;min-height:42px;padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:9px}
+.acts svg{flex:none;width:20px;height:20px}
+.filters .icon{flex:none;margin-inline:-4px -8px}
 #player{position:fixed;z-index:6;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 18px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px}
 #player .now{flex:0 1 460px;min-width:0;line-height:1.3}
 #player .now a{display:block;color:inherit;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

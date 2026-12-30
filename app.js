@@ -10,6 +10,10 @@ const SVG = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
   play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  feed: '<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/>', calendar: '<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
+  claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
+  sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -97,15 +101,14 @@ function frame(tab, ...body) {
   const on = filter.people.length + filter.tags.length > 0;
   return [
     h('header', { class: 'top' }, h('h1', {}, 'Memoir'),
-      h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, 'Feed'), h('a', { href: '#calendar', 'aria-current': tab === 'calendar' && 'page' }, 'Calendar')),
+      h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-label': 'Feed', title: 'Feed', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, icon('feed')), h('a', { href: '#calendar', 'aria-label': 'Calendar', title: 'Calendar', 'aria-current': tab === 'calendar' && 'page' }, icon('calendar'))),
       h('button', { class: 'icon', 'aria-label': 'Menu', onclick: menu }, icon('menu'))),
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
     draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
     (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
-      choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t]))),
-    (tab === 'feed' && memos.length > 0 || on) && h('div', { class: 'acts' },
-      tab === 'feed' && shown().length > 0 && [h('button', { class: 'link', onclick: sumMemos }, 'Summarize'), canSpeak && h('button', { class: 'link', onclick: listen }, 'Listen')],
-      on && h('button', { class: 'link clear', onclick: () => { filter = { people: [], tags: [] }; draw(); } }, 'Clear')),
+      choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t])),
+      on && h('button', { class: 'icon', 'aria-label': 'Clear the filters', title: 'Clear the filters', onclick: () => { filter = { people: [], tags: [] }; draw(); } }, icon('close'))),
+    tab === 'feed' && shown().length > 0 && h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
     h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
@@ -223,20 +226,19 @@ setSize();
 function menu() {
   const open = to => () => { $dialog.close(); go(to); };
   const claude = h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } });
-  const tell = on => claude.replaceChildren(on ? 'Connected to Claude' : 'Connect to Claude');
+  const tell = on => claude.replaceChildren(icon('claude'), h('bdi', {}, on ? 'Connected to Claude' : 'Connect to Claude'));
   tell(Store.local('claude'));
   Store.claude.linked().then(tell, () => {}); // offline, it says what it last knew
   $dialog.onclose = draw;
   $dialog.className = 'side';
   $dialog.setAttribute('aria-label', 'Menu');
   $dialog.replaceChildren(
-    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length)), claude,
-      canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, 'Install as an app')),
-    h('h3', { class: 'lab', id: 'size' }, 'Text size'),
-    h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, icon('people'), h('bdi', {}, 'People'), h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, icon('tag'), h('bdi', {}, 'Tags'), h('span', {}, allTags(Store.live('memo')).length)), claude,
+      canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app'))),
+    h('div', { class: 'size' }, icon('size'), h('h3', { id: 'size' }, 'Text size'), h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
-    } }, z))),
+    } }, z)))),
     h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out')));
   if (!$dialog.open) $dialog.showModal();
 }
