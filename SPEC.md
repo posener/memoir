@@ -16,10 +16,26 @@
 - People are the app's own list, added while editing a memo or on the People page. Where the browser allows it
   (Chrome on Android), people can be added from the phone's contacts, with their photo if the contact has one. Editing a person has
   "Choose from contacts", which takes the name and photo of a contact, and "Remove photo". Only the name and a photo of 96 by 96
-  dots are kept. There is no lasting link: the browser gives a contact once, when it is chosen.
+  dots are kept. The phone gives a contact once, when it is chosen, so this makes no lasting link. Google Contacts does.
 - A person's photo shows beside the name on memos, in the form and on the People page.
 - A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
 - Deleting asks first and cannot be undone.
+
+## Google Contacts
+
+- The People page has "Connect Google Contacts". It takes the person to Google's page and back, to allow reading the contacts
+  saved in a Google account, only reading. People are then linked to the one contact with the same name.
+- A linked person has a contact icon beside the pencil, which opens the contact in Google Contacts in a new tab. The name and photo
+  follow the contact. A name that another person in the list already has is not taken.
+- In "Edit person" a linked person's name is fixed. There are "Choose another contact" and "Unlink", which keeps the name and
+  photo; one unlinked by hand is not linked again by itself. For the others there is "Choose from Google Contacts", instead
+  of the phone's contacts once Google Contacts is connected.
+- The contacts are read again when People is opened, at most once a day, and with "Check now". This is a short trip to Google's page
+  and back, because Memoir keeps no key to the contacts. It is skipped while reading aloud.
+- "Disconnect", which asks first, removes all links and keeps names and photos. Connecting is per device, but the links are on all of them.
+- Only a linked contact's ID, name, photo and the photo's address are kept. The rest of the contacts stay in the open page's memory and are
+  never sent to the server.
+- The browser asks Google directly, with the People API of the project `memoir-519301`. Google shows a warning that the app is not verified.
 
 ## Views
 
@@ -39,7 +55,7 @@
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, the
   text size, the text font and "Keep screen on". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
-  small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
+  small pencil beside it changes its name, everywhere it is used (a linked person's name comes from the contact). A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.

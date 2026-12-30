@@ -20,9 +20,11 @@ h1{font-size:34px;line-height:1.2}h2{font-size:22px;margin-top:32px}a{color:var(
 <h1>Privacy in Memoir</h1>
 <p>Memoir is a personal voice memo app. It has no ads and no analytics, and it does not sell or share your data.</p>
 <h2>What is kept</h2>
-<p>Your memos (transcript, summary, date, time, tags) and the names of the people you add, with a small photo if you add them from your phone's contacts, are kept in a database at Cloudflare, under your Google account number. Your device keeps a copy, so the app works offline.</p>
-<p>From Google, the app receives your account number and your name. The server keeps the account number only. Your name stays on your device, to show who is signed in. The app does not ask Google for your email address, contacts or anything else.</p>
+<p>Your memos (transcript, summary, date, time, tags) and the names of the people you add, with a small photo if they come from your contacts, are kept in a database at Cloudflare, under your Google account number. Your device keeps a copy, so the app works offline.</p>
+<p>From Google, the app receives your account number and your name. The server keeps the account number only. Your name stays on your device, to show who is signed in. The app does not ask Google for your email address. It asks for your contacts only if you press "Connect Google Contacts".</p>
 <p>Where you can add people from your phone's contacts, the app sees only the contacts you choose, at the moment you choose them, and only their name and photo.</p>
+<h2>Google Contacts</h2>
+<p>Only if you connect Google Contacts, the app reads the names and photos of the contacts saved in your Google account, to link them to people in Memoir. It cannot change them. This happens in your browser, and the list of your contacts is not sent to the Memoir server or kept. For each person you link, Memoir keeps the contact's name, a small photo, and the contact's ID and photo address at Google. They are used only to show the person and to open the contact. "Disconnect" on the People page removes the links, and you can also take the permission away in <a href="https://myaccount.google.com/connections">your Google account</a>.</p>
 <h2>Your recordings</h2>
 <p>When you record, the sound is sent to the Memoir server and turned into text by Cloudflare Workers AI. The names of the people you added go along with it, so that they are recognized. The text is summarized the same way, and so are several memos together when you ask for that. The server does not keep the recording. Your device keeps it only until it has been turned into text, or until you discard it.</p>
 <h2>Reading aloud</h2>

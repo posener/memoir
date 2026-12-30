@@ -15,6 +15,7 @@ const SVG = {
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', phone: '<rect x="6.500" y="3" width="11" height="18" rx="2.500"/><path d="M10.500 17.800h3"/>', font: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
+  contact: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M7.200 17c.5-2.200 2.400-3.400 4.800-3.400s4.300 1.200 4.800 3.400"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -45,7 +46,7 @@ let rec = null;   // the recording under way
 const go = (to, replace) => { if (replace) { history.replaceState(null, '', to || './'); draw(); } else if (location.hash === to) draw(); else location.hash = to; };
 const home = () => { history.pushState(null, '', location.pathname); draw(); };
 const names = () => Store.live('person').sort((a, b) => a.data.name.localeCompare(b.data.name));
-// The small round photo of a person, when one came from the phone's contacts. On the People page, the first letter stands in for it.
+// The small round photo of a person, when one came from a contact. On the People page, the first letter stands in for it.
 const face = (id, letter) => {
   const d = Store.docs.get(id)?.data;
   if (d?.photo?.startsWith('data:image/jpeg;base64,')) return h('img', { class: 'face', src: d.photo, alt: '' });
@@ -322,7 +323,7 @@ function menu() {
   $dialog.className = 'side';
   $dialog.setAttribute('aria-label', 'Menu');
   $dialog.replaceChildren(...[
-    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, icon('people'), h('bdi', {}, 'People'), h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, icon('tag'), h('bdi', {}, 'Tags'), h('span', {}, allTags(Store.live('memo')).length))),
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: () => { $dialog.close(); go('#people'); checkDaily(); } }, icon('people'), h('bdi', {}, 'People'), h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, icon('tag'), h('bdi', {}, 'Tags'), h('span', {}, allTags(Store.live('memo')).length))),
     h('div', { class: 'size' }, icon('size'), h('h3', { id: 'size' }, 'Text size'), h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
@@ -339,20 +340,93 @@ function menu() {
     h('div', { class: 'who' }, icon('user'), h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
 }
-// A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
+// A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name. link: where a person's contact is.
 function listPage(title, rows, none, ...more) {
   return h('main', {},
     h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}, title)),
-    rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit, pic }) => {
+    rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit, pic, link }) => {
       const n = Store.live('memo').filter(m => matches(m, find)).length;
       return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { ...everything(), ...find }; home(); scrollTo(0, 0); } }, pic, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
+        link && h('a', { class: 'icon', href: link, target: '_blank', rel: 'noopener', 'aria-label': `Open ${name} in Google Contacts`, title: 'Open in Google Contacts' }, icon('contact')),
         h('button', { class: 'icon', 'aria-label': `Edit ${name}`, onclick: edit }, icon('edit')));
     })) : h('p', { class: 'hint' }, none), ...more);
 }
-const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p), pic: face(p.id, true) })), 'Nobody here yet. Add the people your memos are about.',
+const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p), pic: face(p.id, true), link: p.data.google && 'https://contacts.google.com/person/' + encodeURIComponent(p.data.google) })), 'Nobody here yet. Add the people your memos are about.',
   h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); const name = new FormData(e.target).get('name'); e.target.reset(); addPerson(name); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
-  'contacts' in navigator ? h('button', { class: 'btn phone', onclick: fromPhone }, icon('phone'), 'Add from phone contacts') : null);
+  'contacts' in navigator ? h('button', { class: 'btn phone', onclick: fromPhone }, icon('phone'), 'Add from phone contacts') : null, googleBox());
 const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tags: [t] }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
+
+// ---------- Google Contacts ----------
+// A person can be linked to a contact of the person's Google account. The name and the photo then follow the contact.
+// Reading the contacts takes a short trip to Google's page and back, at most once a day when People is opened, or
+// with the button. The list of contacts stays in this page's memory only.
+let book = null, bookNote = '';
+function googleBox() {
+  const on = Store.local('google'), linked = names().filter(p => p.data.google).length;
+  return h('section', { class: 'note' }, h('p', { role: 'status' }, bookNote || (on ? `${linked} of ${names().length} linked to Google Contacts. Checked ${on.at ? new Date(on.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'never'}.` : 'Connect Google Contacts to link people to their contact. Their names and photos then follow it.')),
+    h('button', { class: 'btn', onclick: () => Store.goContacts() }, on ? 'Check now' : 'Connect Google Contacts'),
+    on && h('button', { class: 'link', onclick: unhook }, 'Disconnect'));
+}
+async function unhook() {
+  if (!(await ask('Disconnect Google Contacts?', 'The names and photos stay, but the links go away and changes no longer reach Memoir.', [['Keep', false], ['Disconnect', true, 'bad']]))) return draw();
+  for (const p of names()) if ('google' in p.data) { const { google, googlePhoto, ...rest } = p.data; await Store.put('person', p.id, rest); }
+  Store.local('google', null);
+  book = null; bookNote = '';
+  draw();
+}
+function checkDaily() {
+  const on = Store.local('google');
+  if (!on || !navigator.onLine || rec || speaker || Date.now() - (on.tried || 0) < 864e5) return;
+  Store.local('google', { ...on, tried: Date.now() });
+  Store.goContacts({ quiet: true });
+}
+async function fromGoogle({ key, sub, wrong, then }) {
+  const say = t => { bookNote = t; if (!editing()) draw(); };
+  if (wrong) return say(wrong);
+  say('Reading your Google contacts…');
+  try {
+    book = await Store.readContacts(key);
+    Store.local('google', { sub, at: Date.now(), tried: Date.now() });
+    // Linked people follow their contact. The others are linked to the one contact of the same name, unless unlinked by hand.
+    for (const p of names()) {
+      const c = p.data.google ? book.find(c => c.id === p.data.google || c.old.includes(p.data.google)) : 'google' in p.data ? null : only(book.filter(c => known([c], p.data.name, x => cleanName(x.name))));
+      if (c && !holder(c, p)) await link(p, c);
+    }
+    say('');
+  } catch (e) { return say(e instanceof TypeError ? 'Google could not be reached. Try again later.' : e.message); }
+  const p = then && Store.docs.get(then);
+  if (p && !p.gone && !editing()) chooseContact(p);
+}
+const only = list => (list.length === 1 ? list[0] : null);
+const holder = (c, p) => names().find(x => x.id !== p.id && x.data.google && (x.data.google === c.id || c.old.includes(x.data.google)));
+async function link(p, c) {
+  const name = cleanName(c.name), taken = known(names().filter(x => x.id !== p.id), name, x => x.data.name), data = { ...Store.docs.get(p.id).data, google: c.id };
+  if (name && !taken) data.name = name;
+  if (c.photo && c.photo !== data.googlePhoto) {
+    const photo = await fetch(c.photo, { referrerPolicy: 'no-referrer' }).then(r => (r.ok ? r.blob() : null)).then(small).catch(() => '');
+    if (photo) Object.assign(data, { photo, googlePhoto: c.photo });
+  } else if (!c.photo && data.googlePhoto) { delete data.photo; delete data.googlePhoto; }
+  if (JSON.stringify(data) !== JSON.stringify(Store.docs.get(p.id).data)) await Store.put('person', p.id, data);
+}
+function chooseContact(p) {
+  const list = h('div', { class: 'list' }), bad = h('p', { class: 'hint', role: 'alert' });
+  const free = book.filter(c => !holder(c, p)).sort((a, b) => a.name.localeCompare(b.name));
+  const paint = () => {
+    const got = free.filter(c => hasWords(c.name, box.value));
+    list.replaceChildren(...(got.length ? got.slice(0, 50).map(c => h('div', { class: 'row' }, h('button', { class: 'pick-row', type: 'button', onclick: async () => {
+      if (known(names().filter(x => x.id !== p.id), cleanName(c.name), x => x.data.name)) { bad.textContent = `${c.name} is already in your list.`; return; }
+      await link(p, c);
+      $dialog.close();
+    } }, h('bdi', {}, c.name)))) : [h('p', { class: 'hint' }, 'No contact has this name.')]));
+  };
+  const box = h('input', { class: 'field', type: 'search', dir: 'auto', placeholder: 'Find a contact', 'aria-label': 'Find a contact', autocomplete: 'off', oninput: paint });
+  plainDialog();
+  $dialog.onclose = draw;
+  $dialog.replaceChildren(h('h2', {}, `Contact for ${p.data.name}`), box, bad, list, h('div', { class: 'bar' }, h('button', { class: 'btn', type: 'button', onclick: () => $dialog.close() }, 'Cancel')));
+  paint();
+  if (!$dialog.open) $dialog.showModal();
+  box.focus();
+}
 
 // Asks for a new name. save returns what is wrong with it, or nothing once it is done.
 function rename(title, name, save, ...more) {
@@ -383,8 +457,16 @@ function editPerson(p) {
     draw();
   } }, 'Remove'));
   const bad = $dialog.querySelector('[role=alert]'), box = $dialog.querySelector('input'), pic = h('div', { class: 'pic' });
+  const linked = !!p.data.google, on = !!Store.local('google');
+  if (linked) { box.readOnly = true; bad.before(h('p', { class: 'hint' }, 'The name and photo follow the contact in Google Contacts.')); }
   const paint = () => pic.replaceChildren(...[photo && h('img', { class: 'face', src: photo, alt: 'Photo' }),
-    'contacts' in navigator && h('button', { class: 'btn phone', type: 'button', onclick: async () => {
+    on && h('button', { class: 'btn phone', type: 'button', onclick: () => (book ? chooseContact(p) : Store.goContacts({ then: p.id })) }, icon('contact'), linked ? 'Choose another contact' : 'Choose from Google Contacts'),
+    linked && h('button', { class: 'link', type: 'button', onclick: async () => {
+      const { googlePhoto, ...rest } = Store.docs.get(p.id).data;
+      await Store.put('person', p.id, { ...rest, google: '' });
+      editPerson(Store.docs.get(p.id));
+    } }, 'Unlink'),
+    !linked && !on && 'contacts' in navigator && h('button', { class: 'btn phone', type: 'button', onclick: async () => {
       const [c] = await contacts(false);
       if (!c) return;
       if (c.name) box.value = c.name;
@@ -392,7 +474,7 @@ function editPerson(p) {
       bad.textContent = '';
       paint();
     } }, icon('phone'), 'Choose from contacts'),
-    photo && h('button', { class: 'link', type: 'button', onclick: () => { photo = ''; paint(); } }, 'Remove photo')].filter(Boolean));
+    !linked && photo && h('button', { class: 'link', type: 'button', onclick: () => { photo = ''; paint(); } }, 'Remove photo')].filter(Boolean));
   paint();
   box.after(pic);
 }
@@ -737,10 +819,11 @@ Store.on({
   if (location.hash.includes('state=')) doorNote = 'Signing in…';
   try { await Store.load(); draft = (await Store.meta.get('draft')) || null; } catch { notice = 'This browser is not keeping data, so memos may not be saved here. A private window can cause this.'; }
   const back = location.hash.includes('state=');
-  if (back) $app.replaceChildren(door()); else draw();
+  if (back) $app.replaceChildren(Store.account ? h('p', { class: 'hint', role: 'status', style: 'padding:24px 0' }, 'Coming back from Google…') : door()); else draw();
+  let google;
   if (back) {
-    try { await Store.arrive(); doorNote = ''; draft = (await Store.meta.get('draft')) || null; } catch (e) { doorNote = e.message; }
-    draw();
+    try { google = await Store.arrive(); doorNote = ''; draft = (await Store.meta.get('draft')) || null; } catch (e) { doorNote = e.message; }
+    if (google?.contacts && Store.account) { history.replaceState(null, '', '#people'); fromGoogle(google); } else draw();
   }
   Store.sync();
   lookForNew();

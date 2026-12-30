@@ -37,19 +37,59 @@ export const on = h => { changed = h.changed; trouble = h.trouble; };
 // which never reaches a web server. The trip's state must come back unchanged, and its one-time nonce is sealed
 // inside the token. Only a fragment that carries `state` is an answer from Google; the rest are the app's pages.
 // back: a page of the app to open afterwards instead of the feed, for connect.html.
-export function goSignIn(back) {
+function toGoogle(ask, keep) {
   const code = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const t = { state: code(), nonce: code(), back };
+  const t = { state: code(), nonce: code(), ...keep };
   local('trip', t);
-  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-    client_id: GOOGLE, redirect_uri: new URL('./', location.href).href, response_type: 'id_token', scope: 'openid profile', nonce: t.nonce, state: t.state, prompt: 'select_account',
-  });
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GOOGLE, redirect_uri: new URL('./', location.href).href, nonce: t.nonce, state: t.state, ...ask });
+}
+export function goSignIn(back) {
+  location.href = toGoogle({ response_type: 'id_token', scope: 'openid profile', prompt: 'select_account' }, { back });
+}
+// The same trip, asking to read the contacts. Google asks the person only the first time; a quiet trip never shows
+// anything, and comes back with an error if Google would have to ask. then: the person to choose a contact for afterwards.
+const READ = 'https://www.googleapis.com/auth/contacts.readonly';
+export function goContacts({ quiet, then } = {}) {
+  const who = local('google')?.sub;
+  location.replace(toGoogle({ response_type: 'token id_token', scope: 'openid ' + READ, ...(who ? { login_hint: who } : {}), ...(quiet ? { prompt: 'none' } : who ? {} : { prompt: 'select_account' }) }, { contacts: true, quiet, then }));
+}
+// What came back from that trip. The key to the contacts lasts an hour and is never stored, here or on the server.
+function gotKey(back, trip) {
+  const out = { contacts: true, then: trip.then };
+  const no = wrong => ({ ...out, wrong });
+  if (trip.quiet && back.has('error')) return no('Google wants you to confirm this again. Press "Check now".');
+  if (back.get('error') === 'access_denied') return no('Google Contacts was not connected.');
+  if (!back.get('access_token') || !back.get('id_token')) return no('Connecting to Google Contacts did not finish. Try again.');
+  if (!(back.get('scope') || '').split(' ').includes(READ)) return no('Memoir was not allowed to see your contacts. Try again, and tick the box about contacts on Google\'s page.');
+  let id;
+  try { id = JSON.parse(atob(back.get('id_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { /* checked below */ }
+  if (!id || id.nonce !== trip.nonce) return no('Connecting to Google Contacts did not finish. Try again.');
+  const was = local('google')?.sub;
+  if (was && was !== id.sub) return no('That is not the Google account whose contacts are connected. Disconnect first to use another one.');
+  return { ...out, key: back.get('access_token'), sub: id.sub };
+}
+// All the contacts saved in the Google account: [{id, old, name, photo}]. old: IDs the contact had before.
+export async function readContacts(key) {
+  const all = [];
+  let page = '';
+  do {
+    const res = await fetch('https://people.googleapis.com/v1/people/me/connections?' + new URLSearchParams({ personFields: 'names,photos,metadata', pageSize: 1000, ...(page ? { pageToken: page } : {}) }), { headers: { authorization: 'Bearer ' + key } });
+    if (!res.ok) throw new Error('Google did not give the contacts. Try again later.');
+    const got = await res.json(), id = n => n.replace('people/', '');
+    for (const c of got.connections || []) {
+      const name = (c.names?.find(n => n.metadata?.primary) || c.names?.[0])?.displayName;
+      if (name) all.push({ id: id(c.resourceName), old: (c.metadata?.previousResourceNames || []).map(id), name, photo: c.photos?.find(p => !p.default)?.url || '' });
+    }
+    page = got.nextPageToken || '';
+  } while (page);
+  return all;
 }
 export async function arrive() {
   const back = new URLSearchParams(location.hash.slice(1)), trip = local('trip');
   if (!back.has('state') || !(back.has('id_token') || back.has('error'))) return;
   history.replaceState(null, '', location.pathname + location.search);
   local('trip', null);
+  if (trip?.contacts && back.get('state') === trip.state) return gotKey(back, trip);
   if (back.get('error') === 'access_denied') throw new Error('Signing in was cancelled.');
   if (!trip || back.get('state') !== trip.state || !back.get('id_token')) throw new Error('Signing in did not finish. Try again.');
   await enter(await call('/login', { credential: back.get('id_token'), nonce: trip.nonce }));
@@ -67,6 +107,7 @@ async function wipe() {
   local('seq', null);
   local('user', null);
   local('claude', null);
+  local('google', null);
   await tx('docs', 'readwrite', s => s.clear());
   await meta.set('draft', null);
 }
