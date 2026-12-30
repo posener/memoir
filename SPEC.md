@@ -3,7 +3,7 @@
 ## Memos
 
 - Everything needs a Google sign-in.
-- A new memo can only be started by voice. There is no way to type a new one.
+- In the app, a new memo can only be started by voice. There is no way to type a new one. Claude can add written ones.
 - After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
 - Transcript and summary can both be edited, before saving and later. "Regenerate" writes the summary again from
   the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
@@ -20,7 +20,7 @@
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
-- The hamburger button opens the menu: People, Tags, installing, the text size, and logging out.
+- The hamburger button opens the menu: People, Tags, connecting Claude, installing, the text size, and logging out.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
@@ -55,6 +55,22 @@
 - If writing down fails, the recording stays on the device and "Try again" sends it again.
 - If the server cannot read the browser's audio format, the piece is sent again as WAV.
 
+## Claude
+
+- Memoir is a custom connector for Claude, at `https://memoir.chess-e72.workers.dev/mcp`.
+- "Connect to Claude" in the menu opens `connect.html`. Its button opens Claude's form for adding a connector, filled in. The
+  person presses Add and Connect there, and then Allow back on `connect.html`, signed in to Memoir. Claude has no way to skip
+  these. The page also gives the address, for when the form does not open.
+- Once connected, the menu says "Claude: Connected", and the page has a button that disconnects it. Logging out of the app
+  does not disconnect it.
+- Claude can do all that the app can with the data: search, read, add, edit and delete memos, and add, rename and remove
+  people and tags. It cannot record, and it uses none of the day's AI requests, because it writes summaries itself.
+- Deleting memos, removing a person, joining two tags, and changing more than 5 memos at once first answer with a preview
+  and a code, and change nothing. Claude is told to ask the person, and to send the code only when they agree.
+- A memo that changed on a device in the same moment is left alone, and Claude is told.
+- Only Claude's own return addresses are accepted. Its tokens work only at `/mcp`, and the app's do not work there. An access
+  token lasts an hour. A connection not used for 400 days ends.
+
 ## Account and server
 
 - Sign-in works the same way as in posener/chessopenings: a trip to Google's page and back, no client secret. Memoir has
@@ -62,7 +78,7 @@
   address. The client's ID is in `store.js` and in `sync/cloudflare.config.ts`, and must be the same in both.
 - Google's consent screen links to `privacy.html`. Keep that page true when what is stored changes.
 - `sync/` is its own Cloudflare Worker, `memoir`, with its own D1 database. It stores Google's account number,
-  hashed session tokens, memos, people and a daily count of AI requests. No email, account name or recording.
+  hashed session tokens, hashed tokens of Claude's connections, memos, people and a daily count of AI requests. No email, account name or recording.
 - Speech to text is Whisper large v3 turbo and summaries are Gemma 4, both on Workers AI. An account may make 400
   requests a day.
 - The device keeps a copy of memos and people. Changes are saved there first, then sent. The newer copy of a
@@ -77,11 +93,13 @@
 | `app.js` | screens |
 | `privacy.html` | what is stored, for people signing in |
 | `store.js` | account, the device's copy, sync |
+| `connect.html`, `connect.js` | letting Claude in, and disconnecting it |
 | `recorder.js` | microphone |
 | `speaker.js` | reading aloud |
 | `lib.js` | small functions without a page |
 | `check.js` | checks of `lib.js` and the server |
 | `sync/` | the server; `sync/dev.js` runs it locally with made-up speech and summaries |
+| `sync/src/claude.js`, `tools.js` | what Claude signs in to, and what it can do |
 
 ## Checking and publishing
 
@@ -90,7 +108,7 @@
   `"http://localhost:8787"`.
 - The repository is public. Keep secrets and personal data out of it.
 - A push to `main` updates the live site.
-- A push to `main` that changes `sync/` also publishes the server, with `.github/workflows/server.yml`: new files in
+- A push to `main` that changes `sync/` or `lib.js`, which the server uses too, also publishes the server, with `.github/workflows/server.yml`: new files in
   `sync/migrations/` are applied first, then the Worker is deployed. It uses the repository secret `CLOUDFLARE_API_TOKEN`,
   which may edit Workers and D1 in the Cloudflare account. Without the secret it publishes nothing and says so.
 - By hand, from `sync/`: `npx cf d1 migrations apply <database id>`, then `npx cf deploy`.

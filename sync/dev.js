@@ -2,12 +2,13 @@
 // made-up speech and summaries. The app uses it when its page has localStorage 'memoir.server' set to it.
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import worker from './src/index.js';
 
 export function testEnv() {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8'));
+  const dir = new URL('./migrations/', import.meta.url);
+  for (const f of readdirSync(dir).sort()) db.exec(readFileSync(new URL(f, dir), 'utf8'));
   const prepare = (sql, args = []) => ({
     bind: (...a) => prepare(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
@@ -20,6 +21,7 @@ export function testEnv() {
     asked,
     DEV_LOGIN: '1',
     GOOGLE_CLIENT_ID: 'test',
+    APP: 'http://localhost:8767/',
     DB: { prepare, batch: async list => { const out = []; for (const s of list) out.push(await s.all()); return out; } },
     AI: {
       run: async (model, input) => {

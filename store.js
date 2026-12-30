@@ -8,7 +8,7 @@ export const local = (k, v) => {
   if (v === undefined) try { return JSON.parse(localStorage.getItem(k)); } catch { return null; }
   if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
 };
-const SERVER = local('server') || 'https://memoir.chess-e72.workers.dev'; // a test server can stand in
+export const SERVER = local('server') || 'https://memoir.chess-e72.workers.dev'; // a test server can stand in
 const GOOGLE = '508692825189-agj1p786slssl0lpu2e2no40kfmji92f.apps.googleusercontent.com'; // public, like on every page with a Google button
 
 // ---------- this device's database ----------
@@ -36,9 +36,10 @@ export const on = h => { changed = h.changed; trouble = h.trouble; };
 // Signing in is a trip to Google's page and back. Google returns its signed token in the address's #fragment,
 // which never reaches a web server. The trip's state must come back unchanged, and its one-time nonce is sealed
 // inside the token. Only a fragment that carries `state` is an answer from Google; the rest are the app's pages.
-export function goSignIn() {
+// back: a page of the app to open afterwards instead of the feed, for connect.html.
+export function goSignIn(back) {
   const code = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const t = { state: code(), nonce: code() };
+  const t = { state: code(), nonce: code(), back };
   local('trip', t);
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
     client_id: GOOGLE, redirect_uri: new URL('./', location.href).href, response_type: 'id_token', scope: 'openid profile', nonce: t.nonce, state: t.state, prompt: 'select_account',
@@ -52,6 +53,7 @@ export async function arrive() {
   if (back.get('error') === 'access_denied') throw new Error('Signing in was cancelled.');
   if (!trip || back.get('state') !== trip.state || !back.get('id_token')) throw new Error('Signing in did not finish. Try again.');
   await enter(await call('/login', { credential: back.get('id_token'), nonce: trip.nonce }));
+  if (trip.back) { location.replace(trip.back); await new Promise(() => {}); }
 }
 export async function enter({ token, name, user }) {
   // Memos of another account that used this device are not shown to this one, nor sent to it.
@@ -64,6 +66,7 @@ async function wipe() {
   docs.clear();
   local('seq', null);
   local('user', null);
+  local('claude', null);
   await tx('docs', 'readwrite', s => s.clear());
   await meta.set('draft', null);
 }
@@ -99,6 +102,13 @@ async function call(path, body) {
 export const transcribe = async blob => (await call('/transcribe', blob)).text;
 export const summarize = async text => (await call('/summarize', { text })).summary;
 export const overview = async (text, about) => (await call('/overview', { text, about })).summary; // of many memos
+// Letting Claude in, for connect.js and the menu. Whether it is connected is kept here too, so the menu knows at once.
+const keepLinked = on => { local('claude', on || null); return on; };
+export const claude = {
+  allow: ask => call('/connect', ask),
+  linked: async () => keepLinked((await call('/connection')).connected),
+  disconnect: async () => { await call('/disconnect', {}); keepLinked(false); },
+};
 
 // ---------- memos and people ----------
 export const load = async () => { for (const d of await tx('docs', 'readonly', s => s.getAll())) docs.set(d.id, d); };

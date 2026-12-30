@@ -217,9 +217,13 @@ const setSize = () => { document.documentElement.dataset.size = textSize(); };
 setSize();
 function menu() {
   const open = to => () => { $dialog.close(); go(to); };
+  const claude = h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } });
+  const tell = on => claude.replaceChildren(...(on ? ['Claude', h('span', {}, 'Connected')] : ['Connect to Claude']));
+  tell(Store.local('claude'));
+  Store.claude.linked().then(tell, () => {}); // offline, it says what it last knew
   $dialog.onclose = draw;
   $dialog.replaceChildren(h('h2', {}, 'Menu'),
-    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length)),
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length)), claude,
       canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, 'Install as an app')),
     h('h3', { class: 'lab', id: 'size' }, 'Text size'),
     h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Memoir: connect Claude</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f3;--ink:#15262e;--soft:#526670;--line:#d3dcdf;--card:#fff;--tint:#dde7ea;--deep:#1d5468;--on:#fff;--bad:#a92a20}
+@media (prefers-color-scheme:dark){:root{--bg:#101a1f;--ink:#e7eef0;--soft:#9db0b8;--line:#2c3d45;--card:#19262c;--tint:#22343c;--deep:#8cc6da;--on:#0e2028;--bad:#ff9d93}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:48px 22px 60px}
+h1{font:700 32px/1.2 Georgia,serif;margin:0 0 14px}
+p,ul,ol{margin:0 0 14px}ul,ol{padding-inline-start:22px}li{margin:5px 0}
+a{color:var(--deep)}
+.hint{color:var(--soft);font-size:15px}
+.bad{color:var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+button,a.main{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font:inherit;font-weight:600;min-height:48px;padding:9px 20px;border:0;border-radius:12px;background:var(--tint);color:var(--ink);cursor:pointer}
+button.main,a.main{background:var(--deep);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+summary{cursor:pointer;color:var(--deep);font-weight:600;min-height:44px;align-content:center}
+code{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;overflow-wrap:anywhere;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<section id="allow" hidden>
+<h1>Let Claude use your memos?</h1>
+<p>Claude will be able to:</p>
+<ul>
+<li>read all your memos, people and tags</li>
+<li>add and change them</li>
+<li>delete them</li>
+</ul>
+<p>What Claude reads goes to Anthropic, the company that makes Claude, as part of your chat. You can disconnect it at any time from Memoir's menu.</p>
+<p class="hint">You will go back to <b id="host"></b>. <span id="name"></span></p>
+<div class="bar"><button class="main" id="yes">Allow</button><button class="no">Cancel</button></div>
+</section>
+<section id="door" hidden>
+<h1>Connect Claude to Memoir</h1>
+<p>First sign in with the Google account you use for Memoir.</p>
+<div class="bar"><button class="main" id="google">Sign in with Google</button><button class="no" hidden>Cancel</button></div>
+</section>
+<section id="about" hidden>
+<div id="unlinked">
+<h1>Connect to Claude</h1>
+<p>Then you can ask Claude about your memos, or have it add and change them.</p>
+<div class="bar"><a class="main" id="go" target="_blank" rel="noopener">Connect to Claude</a></div>
+<p>Claude opens with everything filled in. There:</p>
+<ol>
+<li>Press Add. If Claude asks about sign-in, leave what it suggests.</li>
+<li>Press Connect, if Claude does not go on by itself.</li>
+<li>Memoir comes back and asks. Press Allow.</li>
+</ol>
+<details><summary>Claude did not open the form?</summary>
+<p>In a browser, open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Claude's connectors</a>, choose "Add custom connector", name it Memoir and paste this address:</p>
+<code id="address"></code><button id="copy">Copy the address</button>
+</details>
+</div>
+<div id="linked" hidden>
+<h1>Claude is connected</h1>
+<p>In any Claude chat, ask things like "What did I write about last week?" or "Add a memo for yesterday".</p>
+<div class="bar"><button id="cut">Disconnect Claude</button></div>
+</div>
+</section>
+<p id="note" class="bad" role="alert"></p>
+<p><a href="./">Back to Memoir</a></p>
+</main>
+<script type="module" src="connect.js"></script>
+</body>
+</html>
