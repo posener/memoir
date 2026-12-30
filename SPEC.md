@@ -31,6 +31,8 @@
 
 - Sign-in is the same as in posener/chessopenings: the same Google client, a trip to Google's page and back, no
   client secret. The Google client lists `https://posener.github.io/memoir/` as a redirect address.
+- Google's consent screen, named Memoir, covers both apps and links to `privacy.html`. Keep that page true when what is
+  stored changes.
 - `sync/` is its own Cloudflare Worker, `memoir`, with its own D1 database. It stores Google's account number,
   hashed session tokens, memos, people and a daily count of AI requests. No email, account name or recording.
 - Speech to text is Whisper large v3 turbo and summaries are Gemma 4, both on Workers AI. An account may make 400
@@ -45,6 +47,7 @@
 | File | What it does |
 | --- | --- |
 | `app.js` | screens |
+| `privacy.html` | what is stored, for people signing in |
 | `store.js` | account, the device's copy, sync |
 | `recorder.js` | microphone |
 | `lib.js` | small functions without a page |
