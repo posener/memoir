@@ -1,0 +1,62 @@
+# Memoir: specification
+
+## Memos
+
+- Everything needs a Google sign-in.
+- A new memo can only be started by voice. There is no way to type a new one.
+- After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
+- Transcript and summary can both be edited, before saving and later. "Regenerate" writes the summary again from
+  the current transcript, and "Undo" brings the earlier one back. A note shows when the transcript changed after
+  the summary was written.
+- A memo has a date (today unless changed), an optional time, any number of people and any number of tags.
+- People are the app's own list, added while editing a memo or in the account menu. Where the browser allows it
+  (Chrome on Android), names can be taken from the phone's contacts. Only the name is kept.
+- A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
+- Deleting asks first and cannot be undone.
+
+## Views
+
+- Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
+- Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
+- Both views can be filtered by one person and one tag together. Tapping a person or tag on a memo filters by it.
+- Text runs right to left where its language does. Light and dark follow the device.
+
+## Recording
+
+- Recorded in pieces of one to two and a half minutes, cut at a pause, and written down while recording goes on.
+- If writing down fails, the recording stays on the device and "Try again" sends it again.
+- If the server cannot read the browser's audio format, the piece is sent again as WAV.
+
+## Account and server
+
+- Sign-in is the same as in posener/chessopenings: the same Google client, a trip to Google's page and back, no
+  client secret. The Google client lists `https://posener.github.io/memoir/` as a redirect address.
+- `sync/` is its own Cloudflare Worker, `memoir`, with its own D1 database. It stores Google's account number,
+  hashed session tokens, memos, people and a daily count of AI requests. No email, account name or recording.
+- Speech to text is Whisper large v3 turbo and summaries are Gemma 4, both on Workers AI. An account may make 400
+  requests a day.
+- The device keeps a copy of memos and people. Changes are saved there first, then sent. The newer copy of a
+  record wins. Signing out clears the device.
+- Browsers may call the server only from the live site, or from port 8767 on the local machine.
+- Storage keys start with `memoir.`, because other apps share the address posener.github.io.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `app.js` | screens |
+| `store.js` | account, the device's copy, sync |
+| `recorder.js` | microphone |
+| `lib.js` | small functions without a page |
+| `check.js` | checks of `lib.js` and the server |
+| `sync/` | the server; `sync/dev.js` runs it locally with made-up speech and summaries |
+
+## Checking and publishing
+
+- Run `node check.js` after any change (Node 22.13 or later).
+- To try it locally: `node sync/dev.js`, serve this folder on port 8767, and set localStorage `memoir.server` to
+  `"http://localhost:8787"`.
+- The repository is public. Keep secrets and personal data out of it.
+- A push to `main` updates the live site.
+- The server is published on its own, from `sync/`, with `npx cf deploy`. New files in `sync/migrations/` are
+  applied before that, with `npx cf d1 migrations apply <database id>`.

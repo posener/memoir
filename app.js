@@ -1,0 +1,410 @@
+// The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #record, #review (a new memo
+// after recording), #memo/<id> and #edit/<id>.
+import * as Store from './store.js';
+import { Recorder, toWav } from './recorder.js';
+import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, monthDays } from './lib.js';
+
+const $app = document.getElementById('app'), $dialog = document.getElementById('dialog');
+const SVG = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+  menu: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+};
+const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
+// Builds an element. Text always goes in as text, never as HTML.
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat().filter(x => x != null && x !== false));
+  return el;
+}
+const fmt = o => new Intl.DateTimeFormat(undefined, o);
+const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }), short: fmt({ month: 'short' }), week: fmt({ weekday: 'short' }), time: fmt({ hour: 'numeric', minute: '2-digit' }) };
+const timeText = t => { const [a, b] = t.split(':').map(Number); return F.time.format(new Date(2000, 0, 1, a, b)); };
+const firstDay = (() => { try { const l = new Intl.Locale(navigator.language), w = l.getWeekInfo?.() || l.weekInfo; return w.firstDay % 7; } catch { return 0; } })();
+
+let notice = '', filter = { person: '', tag: '' }, month = null, picked = dayOf();
+let draft = null; // the new memo not saved yet: {pieces: [{blob, text}], text, summary, date, time, people, tags}
+let form = null;  // the memo on the edit screen, while it is open
+let rec = null;   // the recording under way
+
+const go = (to, replace) => { if (replace) { history.replaceState(null, '', to || './'); draw(); } else if (location.hash === to) draw(); else location.hash = to; };
+const home = () => { history.pushState(null, '', location.pathname); draw(); };
+const names = () => Store.live('person').sort((a, b) => a.data.name.localeCompare(b.data.name));
+const nameOf = id => { const p = Store.docs.get(id); return p && !p.gone ? p.data.name : null; };
+
+// A question in the page's own dialog. Resolves to the chosen answer's value, or undefined when it is dismissed.
+function ask(title, text, answers) {
+  return new Promise(ok => {
+    let said;
+    $dialog.replaceChildren(h('h2', {}, title), h('p', {}, text), h('div', { class: 'bar' }, answers.map(([label, value, kind]) => h('button', { class: 'btn ' + (kind || ''), onclick: () => { said = value; $dialog.close(); } }, label))));
+    $dialog.onclose = () => ok(said);
+    if (!$dialog.open) $dialog.showModal();
+  });
+}
+
+// ---------- drawing ----------
+function draw() {
+  const [view, id] = location.hash.slice(1).split('/');
+  if (!Store.account) return $app.replaceChildren(door());
+  if (view === 'record') { if (!rec) return go('', true); return; }
+  if (view === 'review') { if (!draft) return go('', true); if (form?.draft !== draft) $app.replaceChildren(editor(draft)); return; }
+  if (view === 'edit') { const m = memoOf(id); if (!m) return go('', true); if (form?.id !== id) $app.replaceChildren(editor(null, m)); return; }
+  form = null;
+  if (view === 'memo') { const m = memoOf(id); if (!m) return go('', true); return void $app.replaceChildren(page(m)); }
+  $app.replaceChildren(...(view === 'calendar' ? calendar() : feed()));
+}
+const memoOf = id => Store.live('memo').find(m => m.id === id);
+
+let doorNote = '';
+function door() {
+  const g = document.createElement('template');
+  g.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  return h('div', { class: 'door' }, h('h1', {}, 'Memoir'), h('p', {}, 'Say what happened. Memoir writes it down, sums it up and keeps it by date.'),
+    h('button', { class: 'google', onclick: () => Store.goSignIn() }, g.content.firstChild, 'Sign in with Google'), h('p', { role: 'status', class: 'hint' }, doorNote));
+}
+
+function frame(tab, ...body) {
+  const memos = Store.live('memo'), tags = allTags(memos), people = names();
+  if (filter.person && !people.some(p => p.id === filter.person)) filter.person = '';
+  if (filter.tag && !known(tags, filter.tag)) filter.tag = '';
+  const choose = (key, all, list) => h('select', { class: filter[key] ? 'set' : '', 'aria-label': `Filter by ${key}`, onchange: e => { filter[key] = e.target.value; draw(); } },
+    h('option', { value: '' }, all), list.map(([v, t]) => h('option', { value: v, selected: v === filter[key] }, t)));
+  return [
+    h('header', { class: 'top' }, h('h1', {}, 'Memoir'),
+      h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, 'Feed'), h('a', { href: '#calendar', 'aria-current': tab === 'calendar' && 'page' }, 'Calendar')),
+      h('button', { class: 'icon', 'aria-label': 'Account and people', onclick: menu }, icon('menu'))),
+    notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
+    draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
+    (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
+      choose('person', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tag', 'All tags', tags.map(t => [t, '#' + t])),
+      (filter.person || filter.tag) && h('button', { class: 'link', onclick: () => { filter = { person: '', tag: '' }; draw(); } }, 'Clear')),
+    ...body,
+    h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
+  ].filter(Boolean);
+}
+const shown = () => Store.live('memo').filter(m => matches(m, filter));
+
+function chips(d) {
+  const people = (d.people || []).filter(nameOf);
+  if (!people.length && !d.tags?.length) return null;
+  const pick = f => () => { filter = { person: '', tag: '', ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
+  return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ person: p }) }, nameOf(p))),
+    (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tag: known(allTags(Store.live('memo')), t) }) }, '#' + t)));
+}
+const cut = t => (t.length > 180 ? t.slice(0, 180).replace(/\s+\S*$/, '') + '…' : t);
+const card = m => h('article', { class: 'memo' }, m.data.time && h('time', {}, timeText(m.data.time)), h('a', { class: 'open', dir: 'auto', href: '#memo/' + m.id }, m.data.summary || cut(m.data.text)), chips(m.data));
+
+function dayBlock(day, memos) {
+  const d = dateOf(day), old = d.getFullYear() !== new Date().getFullYear();
+  return h('section', { class: 'day' }, h('h2', { 'aria-label': F.full.format(d) }, h('b', {}, d.getDate()), F.short.format(d) + (old ? ' ' + d.getFullYear() : ''), h('br'), day === dayOf() ? 'Today' : F.week.format(d)), h('div', { class: 'memos' }, memos.map(card)));
+}
+function feed() {
+  const days = byDay(shown());
+  const none = filter.person || filter.tag ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, 'Try another person or tag.'))
+    : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking.'));
+  return frame('feed', ...(days.size ? [...days].map(([d, ms]) => dayBlock(d, ms)) : [none]));
+}
+function calendar() {
+  month ??= (d => ({ y: d.getFullYear(), m: d.getMonth() }))(dateOf(picked));
+  const days = byDay(shown()), cells = monthDays(month.y, month.m, firstDay), title = F.month.format(new Date(month.y, month.m, 1));
+  const move = by => () => { const d = new Date(month.y, month.m + by, 1); month = { y: d.getFullYear(), m: d.getMonth() }; draw(); };
+  const on = days.get(picked);
+  return frame('calendar',
+    h('div', { class: 'month' }, h('h2', { 'aria-live': 'polite' }, title), h('button', { class: 'link', onclick: () => { picked = dayOf(); month = null; draw(); } }, 'Today'),
+      h('button', { class: 'icon', 'aria-label': 'Previous month', onclick: move(-1) }, icon('back')), h('button', { class: 'icon', 'aria-label': 'Next month', onclick: move(1) }, icon('next'))),
+    h('div', { class: 'grid' }, cells.slice(0, 7).map(c => h('span', {}, F.week.format(dateOf(c.day)))), cells.map(c => {
+      const n = days.get(c.day)?.length || 0;
+      return h('button', { class: ['cell', c.out && 'out', n && 'has', c.day === dayOf() && 'today'].filter(Boolean).join(' '), 'aria-pressed': String(c.day === picked), 'aria-label': `${F.full.format(dateOf(c.day))}, ${n === 1 ? '1 memo' : n ? n + ' memos' : 'no memos'}`,
+        onclick: () => { picked = c.day; month = null; draw(); } }, c.n, h('i', {}, Array.from({ length: Math.min(n, 3) }, () => h('u'))));
+    })),
+    on ? dayBlock(picked, on) : h('div', { class: 'empty' }, h('p', {}, `No memos on ${F.full.format(dateOf(picked))}.`)));
+}
+
+function page(m) {
+  const d = m.data;
+  return h('main', {},
+    h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}), h('button', { class: 'btn bad', onclick: () => remove(m) }, 'Delete'), h('button', { class: 'btn main', onclick: () => go('#edit/' + m.id) }, 'Edit')),
+    h('p', { class: 'when' }, F.full.format(dateOf(d.date)) + (d.time ? ', ' + timeText(d.time) : '')),
+    d.summary && h('p', { class: 'sum', dir: 'auto' }, d.summary), chips(d),
+    h('h2', { class: 'lab' }, 'Transcript'), h('p', { class: 'full', dir: 'auto' }, d.text));
+}
+let depth = 0; // screens opened since the app started, so Back never leaves the app
+const leave = () => (depth > 0 ? history.back() : go('', true));
+async function remove(m) {
+  if (await ask('Delete this memo?', 'Its transcript and summary are deleted from all your devices. This cannot be undone.', [['Keep it', false], ['Delete', true, 'bad']])) { await Store.put('memo', m.id, {}, true); go('', true); }
+}
+
+// ---------- the account and the people ----------
+function menu() {
+  const list = names();
+  const row = p => h('div', { class: 'person' },
+    h('input', { class: 'field', dir: 'auto', 'aria-label': 'Name', value: p.data.name, onchange: e => { const name = cleanName(e.target.value); if (name) Store.put('person', p.id, { ...p.data, name }); else e.target.value = p.data.name; } }),
+    h('button', { class: 'btn bad', 'aria-label': `Remove ${p.data.name}`, onclick: async () => {
+      if (await ask(`Remove ${p.data.name}?`, 'Your memos stay, but no longer show this person.', [['Keep', false], ['Remove', true, 'bad']])) await Store.put('person', p.id, {}, true);
+      menu();
+    } }, 'Remove'));
+  const add = async e => { e.preventDefault(); if (await addPerson(new FormData(e.target).get('name'))) menu(); };
+  $dialog.onclose = draw;
+  $dialog.replaceChildren(h('h2', {}, 'People'), h('p', { class: 'hint' }, 'The contacts you can choose for a memo.'), list.map(row).length ? h('div', {}, list.map(row)) : '',
+    h('form', { class: 'person', onsubmit: add }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
+    'contacts' in navigator ? h('button', { class: 'link', onclick: async () => { await fromPhone(); menu(); } }, 'Add from phone contacts') : '',
+    h('p', { class: 'hint', style: 'margin-top:18px' }, Store.account?.name ? `Signed in as ${Store.account.name}.` : 'Signed in.'),
+    h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: signOut }, 'Sign out'), h('button', { class: 'btn main', onclick: () => $dialog.close() }, 'Done')));
+  if (!$dialog.open) $dialog.showModal();
+}
+async function addPerson(text) {
+  const name = cleanName(String(text || ''));
+  if (!name) return null;
+  const old = known(names(), name, p => p.data.name);
+  return old?.id || (await Store.put('person', Store.newId(), { name })).id;
+}
+async function fromPhone() {
+  try { const got = []; for (const c of await navigator.contacts.select(['name'], { multiple: true })) { const id = await addPerson(c.name?.[0]); if (id) got.push(id); } return got; } catch { return []; }
+}
+async function signOut() {
+  await Store.sync();
+  const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
+  if (lost && !(await ask('Sign out anyway?', lost + ' Signing out removes them from this device.', [['Stay', false], ['Sign out', true, 'bad']]))) return;
+  draft = form = null;
+  filter = { person: '', tag: '' };
+  await Store.signOut();
+  if ($dialog.open) $dialog.close();
+  go('', true);
+}
+
+// ---------- recording ----------
+const keepDraft = () => Store.meta.set('draft', draft).catch(() => {});
+async function dropDraft() {
+  if (!(await ask('Discard this memo?', 'It has not been saved, so it cannot be brought back.', [['Keep it', false], ['Discard', true, 'bad']]))) return false;
+  draft = form = null;
+  await keepDraft();
+  go('', true);
+  return true;
+}
+async function record() {
+  if (rec) return;
+  if (draft) {
+    const say = await ask('Finish your last memo first?', 'It has not been saved yet.', [['Discard it', 'drop', 'bad'], ['Continue it', 'on', 'main']]);
+    if (say === 'on') return go('#review');
+    if (say !== 'drop') return;
+    draft = null;
+    await keepDraft();
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return void ask('This browser cannot record', 'Open Memoir in an up-to-date Chrome, Safari or Firefox.', [['OK', true, 'main']]);
+  const time = h('div', { class: 'clock' }, '0:00'), note = h('p', { role: 'status' }, 'Starting the microphone…'), can = h('canvas', { 'aria-hidden': 'true' });
+  const hold = h('button', { class: 'btn', disabled: true, onclick: () => { if (rec.paused) rec.resume(); else rec.pause(); hold.textContent = rec.paused ? 'Resume' : 'Pause'; note.textContent = rec.paused ? 'Paused' : 'Listening'; } }, 'Pause');
+  const done = h('button', { class: 'btn main', disabled: true, onclick: finish }, 'Done');
+  const levels = [];
+  draft = { pieces: [], text: '', summary: '', date: dayOf(), time: '', people: [], tags: [], made: Date.now() };
+  const mine = draft;
+  rec = new Recorder({
+    piece: blob => { if (draft === mine) { mine.pieces.push({ blob }); keepDraft(); hear(mine); } },
+    level: (l, s) => { time.textContent = clock(s); levels.push(l); bars(can, levels); },
+    ended: () => finish(),
+  });
+  $app.replaceChildren(h('main', { class: 'studio' }, h('div', {}, time, note), can, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: giveUp }, 'Discard'), hold, done)));
+  if (location.hash !== '#record') { history.pushState(null, '', '#record'); depth++; }
+  const own = rec;
+  try {
+    await own.start();
+    if (rec !== own) return void own.stop(true);
+    note.textContent = 'Listening';
+    hold.disabled = done.disabled = false;
+  } catch (e) {
+    own.stop(true);
+    if (rec !== own) return;
+    rec = draft = null;
+    go('', true);
+    const no = e.name === 'NotAllowedError';
+    ask(no ? 'Memoir needs the microphone' : 'The microphone did not start', no ? 'Allow the microphone for this site in your browser’s settings, then try again.' : 'Check that a microphone is connected and that no other app is using it.', [['OK', true, 'main']]);
+  }
+}
+function bars(can, levels) {
+  const w = can.width = can.clientWidth * devicePixelRatio, t = can.height = can.clientHeight * devicePixelRatio, c = can.getContext('2d'), step = 7 * devicePixelRatio, n = Math.floor(w / step);
+  if (levels.length > n) levels.splice(0, levels.length - n);
+  c.fillStyle = '#ff7a6d';
+  levels.forEach((l, i) => { const y = Math.max(3 * devicePixelRatio, l * t); c.beginPath(); c.roundRect(w - (levels.length - i) * step, (t - y) / 2, step * 0.55, y, step / 3); c.fill(); });
+}
+async function finish() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  await r.stop();
+  if (!draft?.pieces.length) { draft = null; await keepDraft(); go('', true); return; }
+  go('#review', true);
+}
+async function giveUp() {
+  const r = rec, was = r.paused;
+  r.pause();
+  if (r.seconds > 3 && !(await ask('Discard this recording?', 'It cannot be brought back.', [['Keep recording', false], ['Discard', true, 'bad']]))) { if (!was && rec === r) r.resume(); return; }
+  if (rec !== r) return;
+  rec = draft = null;
+  await r.stop(true);
+  await keepDraft();
+  go('', true);
+}
+
+// Turns the draft's pieces into text, in order, while the recording may still be going on.
+async function hear(d) {
+  if (d.hearing) return;
+  Object.defineProperty(d, 'hearing', { value: true, configurable: true }); // not kept with the draft
+  d.error = '';
+  form?.refresh?.();
+  try {
+    for (let p; (p = d.pieces.find(x => x.text == null)) && draft === d;) {
+      try { p.text = await Store.transcribe(p.blob); } catch (e) {
+        if (e.status !== 502) throw e;
+        const wav = await toWav(p.blob).catch(() => { throw e; });
+        p.text = await Store.transcribe(wav);
+      }
+      delete p.blob;
+      if (draft === d) await keepDraft();
+      form?.refresh?.();
+    }
+  } catch (e) { d.error = e.message; }
+  delete d.hearing;
+  form?.refresh?.();
+}
+
+// ---------- the edit screen ----------
+// For a new memo it edits the draft, which is kept on this device until it is saved. For a saved one, a copy.
+function editor(d, memo) {
+  const v = d || { ...structuredClone(memo.data), people: [...(memo.data.people || [])], tags: [...(memo.data.tags || [])] };
+  const before = JSON.stringify(v), isNew = !!d;
+  let busy = false, undo = null, late = 0;
+  const kept = () => { if (isNew) { clearTimeout(late); late = setTimeout(() => { if (draft === d) keepDraft(); }, 400); } };
+  const text = h('textarea', { id: 'text', dir: 'auto', value: v.text, oninput: () => { v.text = text.value; v.stale = !!v.summary; kept(); refresh(); } });
+  const sum = h('textarea', { id: 'sum', dir: 'auto', value: v.summary, oninput: () => { v.summary = sum.value; undo = null; kept(); refresh(); } });
+  const redo = h('button', { class: 'link', onclick: () => write() }), back = h('button', { class: 'link', onclick: () => { v.summary = sum.value = undo; undo = null; kept(); refresh(); } }, 'Undo');
+  const say = h('p', { class: 'hint', role: 'status' }), hearNote = h('div', { class: 'note', role: 'status' });
+  const save = h('button', { class: 'btn main', onclick: keep }, 'Save');
+  const body = h('div', {},
+    h('div', { class: 'labrow' }, h('label', { class: 'lab', for: 'sum' }, 'Summary'), h('span', {}, back, ' ', redo)), sum, say,
+    h('label', { class: 'lab', for: 'text' }, 'Transcript'), text);
+
+  async function write() {
+    const said = v.text.trim();
+    if (busy || !said) return;
+    busy = true; say.dataset.bad = ''; refresh();
+    try {
+      const was = v.summary, got = await Store.summarize(said);
+      v.summary = sum.value = got;
+      v.stale = v.text.trim() !== said;
+      undo = was && was !== got ? was : null;
+      kept();
+    } catch (e) { say.dataset.bad = `The summary was not written. ${e.message}`; }
+    busy = false;
+    refresh();
+  }
+  function refresh() {
+    const wait = isNew && v.pieces?.length > 0;
+    if (wait && !v.hearing && !v.error && v.pieces.every(p => p.text != null)) {
+      // All of it is text now.
+      v.text = text.value = v.pieces.map(p => p.text).filter(Boolean).join(' ');
+      v.pieces = [];
+      if (draft === d) keepDraft();
+      if (v.text) return void write();
+      return refresh();
+    }
+    const silent = isNew && !wait && !v.text.trim() && !v.summary;
+    hearNote.hidden = !wait && !silent;
+    if (wait) hearNote.replaceChildren(v.error ? h('p', {}, `Your recording is safe on this device, but it was not written down yet. ${v.error}`) : h('p', { class: 'busy' }, 'Writing down what you said…'), v.error ? h('button', { class: 'btn main', onclick: () => hear(d) }, 'Try again') : '');
+    else if (silent) hearNote.replaceChildren(h('p', {}, 'No words were heard in this recording.'), h('button', { class: 'btn main', onclick: async () => { draft = form = null; await keepDraft(); record(); } }, 'Record again'));
+    body.hidden = wait || silent;
+    sum.disabled = busy;
+    redo.textContent = v.summary ? 'Regenerate' : 'Write summary';
+    redo.disabled = busy || !v.text.trim();
+    back.hidden = !undo || busy;
+    say.className = 'hint' + (busy ? ' busy' : '');
+    say.textContent = busy ? 'Summarizing…' : say.dataset.bad || (v.stale ? 'The transcript changed after this summary was written.' : '');
+    save.disabled = wait || silent || busy || !v.text.trim();
+  }
+  async function keep() {
+    const id = memo?.id || Store.newId(), old = memo?.data || {};
+    const data = { ...old, text: v.text.trim(), summary: v.summary.trim(), date: v.date || dayOf(), time: v.time || '', people: v.people, tags: v.tags, made: v.made || Date.now() };
+    if (v.stale) data.stale = true; else delete data.stale;
+    save.disabled = true;
+    try { await Store.put('memo', id, data); } catch { save.disabled = false; return void ask('This memo was not saved', 'This device has no room to keep it. Free some space and try again.', [['OK', true, 'main']]); }
+    form = null;
+    if (isNew) { draft = null; clearTimeout(late); await keepDraft(); filter = { person: '', tag: '' }; go('', true); scrollTo(0, 0); } else leave();
+  }
+  async function quit() {
+    if (isNew) return void dropDraft();
+    if (JSON.stringify(v) !== before && !(await ask('Leave without saving?', 'Your changes to this memo will be lost.', [['Stay', false], ['Leave', true, 'bad']]))) return;
+    form = null;
+    leave();
+  }
+  form = { draft: d, id: memo?.id, refresh };
+  refresh();
+  if (isNew && v.pieces?.some(p => p.text == null)) hear(d);
+  return h('main', {},
+    h('div', { class: 'back' }, isNew ? null : h('button', { class: 'icon', 'aria-label': 'Back', onclick: quit }, icon('back')), h('h1', {}, isNew ? 'New memo' : 'Edit memo')), hearNote, body,
+    h('div', { class: 'two' },
+      h('div', {}, h('label', { class: 'lab', for: 'date' }, 'Date'), h('input', { class: 'field', type: 'date', id: 'date', required: true, value: v.date, onchange: e => { if (!e.target.value) e.target.value = v.date; v.date = e.target.value; kept(); } })),
+      h('div', {}, h('label', { class: 'lab', for: 'time' }, 'Time (optional)'), h('input', { class: 'field', type: 'time', id: 'time', value: v.time || '', onchange: e => { v.time = e.target.value; kept(); } }))),
+    picker({ label: 'People', hint: 'Find or add a person', list: () => names().map(p => [p.id, p.data.name]), chosen: v.people, add: addPerson, change: kept, phone: true }),
+    picker({ label: 'Tags', hint: 'Find or add a tag', list: () => [...new Set([...v.tags, ...allTags(Store.live('memo'))])].map(t => [t, '#' + t]), chosen: v.tags, add: async t => known([...v.tags, ...allTags(Store.live('memo'))], cleanTag(t)) || cleanTag(t), change: kept }),
+    h('div', { class: 'bar' }, h('button', { class: 'btn' + (isNew ? ' bad' : ''), onclick: quit }, isNew ? 'Discard' : 'Cancel'), save));
+}
+
+// Chips to switch on and off, with a box that narrows the list and adds what is missing.
+function picker({ label, hint, list, chosen, add, change, phone }) {
+  const box = h('input', { class: 'field', dir: 'auto', placeholder: hint, 'aria-label': hint, autocomplete: 'off', enterkeyhint: 'done', oninput: paint, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); put(); } } });
+  const row = h('div', { class: 'chips' }), plus = h('button', { class: 'btn', onclick: () => put() }, 'Add');
+  const turn = id => { const i = chosen.indexOf(id); if (i < 0) chosen.push(id); else chosen.splice(i, 1); change(); paint(); };
+  async function put() {
+    const id = box.value.trim() && await add(box.value);
+    if (!id) return;
+    if (!chosen.includes(id)) chosen.push(id);
+    box.value = '';
+    change(); paint(); box.focus();
+  }
+  function paint() {
+    const q = box.value.trim().replace(/^#/, '').toLocaleLowerCase(), all = list();
+    const rest = all.filter(([id, n]) => !chosen.includes(id) && n.toLocaleLowerCase().includes(q));
+    row.replaceChildren(...[...all.filter(([id]) => chosen.includes(id)), ...rest.slice(0, 14)].map(([id, n]) => h('button', { class: 'chip', dir: 'auto', 'aria-pressed': String(chosen.includes(id)), onclick: () => turn(id) }, n)));
+    row.hidden = !row.children.length;
+    plus.hidden = !q;
+  }
+  paint();
+  return h('section', { class: 'pick' }, h('h2', { class: 'lab' }, label), row, h('div', { class: 'person' }, box, plus),
+    phone && 'contacts' in navigator ? h('button', { class: 'link', onclick: async () => { for (const id of await fromPhone()) if (!chosen.includes(id)) chosen.push(id); change(); paint(); } }, 'Add from phone contacts') : null);
+}
+
+// ---------- starting ----------
+addEventListener('hashchange', () => depth++);
+addEventListener('popstate', async () => {
+  // Leaving the recording with the browser's Back keeps what was said.
+  if (rec && location.hash !== '#record') return void finish();
+  if (!location.hash.startsWith('#edit')) form = null;
+  draw();
+});
+addEventListener('beforeunload', e => { if (rec) e.preventDefault(); });
+addEventListener('online', () => Store.sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Store.sync(); });
+const editing = () => rec || form || $dialog.open;
+Store.on({
+  changed: what => { if (what === 'account') doorNote = 'You were signed out. Sign in again to go on. Nothing on this device was lost.'; if (what === 'account' ? !rec : !editing()) draw(); },
+  trouble: t => { if (t !== notice) { notice = t; if (!editing()) draw(); } },
+});
+
+(async () => {
+  // Draw at once, so a slow answer from the server never leaves an empty page.
+  if (location.hash.includes('state=')) doorNote = 'Signing in…';
+  try { await Store.load(); draft = (await Store.meta.get('draft')) || null; } catch { notice = 'This browser is not keeping data, so memos may not be saved here. A private window can cause this.'; }
+  const back = location.hash.includes('state=');
+  if (back) $app.replaceChildren(door()); else draw();
+  if (back) {
+    try { await Store.arrive(); doorNote = ''; draft = (await Store.meta.get('draft')) || null; } catch (e) { doorNote = e.message; }
+    draw();
+  }
+  Store.sync();
+  navigator.storage?.persist?.().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

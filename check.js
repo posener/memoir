@@ -1,0 +1,73 @@
+// `node check.js`: checks the small functions, and the server from sign-in to summaries, with a database in memory.
+import assert from 'node:assert/strict';
+import { byDay, matches, cleanTag, allTags, monthDays, newer, clock } from './lib.js';
+import worker from './sync/src/index.js';
+import { testEnv } from './sync/dev.js';
+
+let n = 0;
+const check = async (what, f) => { try { await f(); n++; } catch (e) { console.error(`FAILED: ${what}\n`, e); process.exitCode = 1; } };
+const memo = (date, time, made, more) => ({ data: { date, time, made, ...more } });
+
+await check('the feed is newest first', () => {
+  const list = [memo('2026-01-02', '', 5), memo('2026-01-03', '08:00', 1), memo('2026-01-02', '09:00', 2), memo('2026-01-03', '21:15', 0), memo('2026-01-02', '', 9)];
+  assert.deepEqual([...byDay(list)].map(([d, ms]) => [d, ms.map(m => m.data.made)]), [['2026-01-03', [0, 1]], ['2026-01-02', [2, 9, 5]]]);
+});
+await check('filters', () => {
+  const m = memo('2026-01-02', '', 1, { people: ['p1'], tags: ['Work'] });
+  assert(matches(m, {}) && matches(m, { person: 'p1', tag: 'work' }));
+  assert(!matches(m, { person: 'p2' }) && !matches(m, { person: 'p1', tag: 'home' }));
+});
+await check('tags', () => {
+  assert.equal(cleanTag('  ##big   idea '), 'big idea');
+  assert.deepEqual(allTags([memo('', '', 0, { tags: ['b', 'Work'] }), memo('', '', 0, { tags: ['work'] })]), ['Work', 'b']);
+});
+await check('the calendar', () => {
+  const feb = monthDays(2026, 1, 0), mon = monthDays(2027, 0, 1);
+  assert.equal(feb.length, 28); assert.equal(feb[0].day, '2026-02-01');
+  assert.equal(mon[0].day, '2026-12-28'); assert(mon[0].out); assert.equal(mon.length % 7, 0);
+});
+await check('the newer copy stays', () => assert(newer(null, { last: 1 }) && newer({ last: 1 }, { last: 2 }) && !newer({ last: 3 }, { last: 2 })));
+await check('clock', () => assert.equal(clock(65.4), '1:05'));
+
+const env = testEnv();
+const call = async (path, { body, token, origin = 'https://posener.github.io', raw } = {}) => {
+  const r = await worker.fetch(new Request('https://x' + path, { method: body !== undefined ? 'POST' : 'GET', headers: { origin, ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: raw ? body : body && JSON.stringify(body) }), env);
+  return { status: r.status, cors: r.headers.get('access-control-allow-origin'), ...(await r.json()) };
+};
+const a = await call('/dev-login', { body: { sub: 'a' } }), b = await call('/dev-login', { body: { sub: 'b' } });
+const doc = (id, last, text, more) => ({ id, kind: 'memo', data: { text }, last, ...more });
+
+await check('memos need a sign-in', async () => {
+  for (const [p, body] of [['/docs'], ['/docs', { docs: [] }], ['/transcribe', 'x'], ['/summarize', { text: 'x' }]]) assert.equal((await call(p, { body })).status, 401);
+  assert.equal((await call('/login', { body: { credential: 'a.b.c', nonce: 'x' } })).status, 401);
+});
+await check('only the app may call', async () => { assert.equal((await call('/docs', { token: a.token, origin: 'https://evil.example' })).cors, null); assert.equal((await call('/docs', { token: a.token })).cors, 'https://posener.github.io'); });
+await check('each account sees only its own', async () => {
+  await call('/docs', { token: a.token, body: { docs: [doc('m1', 10, 'one'), doc('m2', 10, 'two')] } });
+  assert.deepEqual((await call('/docs', { token: a.token })).docs.map(d => d.data.text), ['one', 'two']);
+  await call('/docs', { token: b.token, body: { docs: [doc('m1', 99, 'mine')] } });
+  assert.equal((await call('/docs', { token: a.token })).docs[0].data.text, 'one');
+  assert.notEqual(a.user, b.user);
+});
+await check('only news is sent, the newer wins, deletions travel', async () => {
+  const { seq } = await call('/docs', { token: a.token });
+  await call('/docs', { token: a.token, body: { docs: [doc('m1', 5, 'old')] } });
+  assert.equal((await call('/docs?since=' + seq, { token: a.token })).docs.length, 0);
+  await call('/docs', { token: a.token, body: { docs: [doc('m1', 20, 'new'), doc('m2', 21, 'x', { gone: true })] } });
+  const got = await call('/docs?since=' + seq, { token: a.token });
+  assert.deepEqual(got.docs.map(d => [d.id, d.data.text, d.gone]), [['m1', 'new', false], ['m2', undefined, true]]);
+});
+await check('more than one page of memos', async () => {
+  for (let i = 0; i < 3; i++) await call('/docs', { token: b.token, body: { docs: Array.from({ length: 100 }, (_, k) => doc(`n${i}-${k}`, 1, 'x')) } });
+  const one = await call('/docs', { token: b.token }), two = await call('/docs?since=' + one.seq, { token: b.token });
+  assert(one.more && !two.more); assert.equal(one.docs.length + two.docs.length, 301);
+});
+await check('bad records are refused', async () => { for (const d of [null, doc('a b', 1, ''), doc('x', 'now', ''), { ...doc('x', 1, ''), kind: 'y' }, doc('x', 1, 'x'.repeat(3e5))]) assert((await call('/docs', { token: a.token, body: { docs: [d] } })).status >= 400); });
+await check('voice becomes text, text a summary', async () => {
+  assert.match((await call('/transcribe', { token: a.token, body: new Uint8Array(50000), raw: true })).text, /^Spoken part 1/);
+  assert.match((await call('/summarize', { token: a.token, body: { text: 'Hello' } })).summary, /Hello/);
+  assert.equal((await call('/summarize', { token: a.token, body: { text: ' ' } })).status, 400);
+});
+await check('a daily limit', async () => { for (let i = 0; i < 400; i++) await call('/summarize', { token: b.token, body: { text: 'x' } }); assert.equal((await call('/summarize', { token: b.token, body: { text: 'x' } })).status, 429); });
+await check('signing out', async () => { await call('/logout', { token: a.token, body: {} }); assert.equal((await call('/docs', { token: a.token })).status, 401); });
+console.log(`${n} checks passed`);

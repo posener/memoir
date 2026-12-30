@@ -1,0 +1,154 @@
+// The account, and the memos and people. They live on the server; this device keeps a copy, so the app opens at
+// once and can be read offline. A change is kept here first, marked dirty, and sent when the server answers.
+import { newer } from './lib.js';
+
+// The address is shared with other apps of posener.github.io, so every key carries the app's name.
+export const local = (k, v) => {
+  k = 'memoir.' + k;
+  if (v === undefined) try { return JSON.parse(localStorage.getItem(k)); } catch { return null; }
+  if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
+};
+const SERVER = local('server') || 'https://memoir.chess-e72.workers.dev'; // a test server can stand in
+const GOOGLE = '174645412629-a0ultq32fe8qcrdcq4rod5h15f8oc5n2.apps.googleusercontent.com'; // public, like on every page with a Google button
+
+// ---------- this device's database ----------
+const opened = new Promise((ok, no) => {
+  const r = indexedDB.open('memoir', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('docs', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+async function tx(store, mode, f) {
+  const t = (await opened).transaction(store, mode), r = f(t.objectStore(store));
+  return new Promise((ok, no) => { t.oncomplete = () => ok(r?.result); t.onabort = t.onerror = () => no(t.error); });
+}
+export const meta = {
+  get: k => tx('meta', 'readonly', s => s.get(k)),
+  set: (k, v) => tx('meta', 'readwrite', s => (v == null ? s.delete(k) : s.put(v, k))),
+};
+
+// ---------- the account ----------
+export let account = local('account');
+export const docs = new Map(); // id -> {id, kind, data, last, gone, dirty}
+let changed = () => {}, trouble = () => {};
+export const on = h => { changed = h.changed; trouble = h.trouble; };
+
+// Signing in is a trip to Google's page and back. Google returns its signed token in the address's #fragment,
+// which never reaches a web server. The trip's state must come back unchanged, and its one-time nonce is sealed
+// inside the token. Only a fragment that carries `state` is an answer from Google; the rest are the app's pages.
+export function goSignIn() {
+  const code = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const t = { state: code(), nonce: code() };
+  local('trip', t);
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: GOOGLE, redirect_uri: new URL('./', location.href).href, response_type: 'id_token', scope: 'openid profile', nonce: t.nonce, state: t.state, prompt: 'select_account',
+  });
+}
+export async function arrive() {
+  const back = new URLSearchParams(location.hash.slice(1)), trip = local('trip');
+  if (!back.has('state') || !(back.has('id_token') || back.has('error'))) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  local('trip', null);
+  if (back.get('error') === 'access_denied') throw new Error('Signing in was cancelled.');
+  if (!trip || back.get('state') !== trip.state || !back.get('id_token')) throw new Error('Signing in did not finish. Try again.');
+  await enter(await call('/login', { credential: back.get('id_token'), nonce: trip.nonce }));
+}
+export async function enter({ token, name, user }) {
+  // Memos of another account that used this device are not shown to this one, nor sent to it.
+  if (user !== local('user')) await wipe();
+  local('user', user);
+  account = { token, name };
+  local('account', account);
+}
+async function wipe() {
+  docs.clear();
+  local('seq', null);
+  local('user', null);
+  await tx('docs', 'readwrite', s => s.clear());
+  await meta.set('draft', null);
+}
+export const unsent = () => [...docs.values()].filter(d => d.dirty).length;
+export async function signOut() {
+  const token = account?.token;
+  account = null;
+  local('account', null);
+  await wipe();
+  if (token) fetch(SERVER + '/logout', { method: 'POST', headers: { authorization: 'Bearer ' + token } }).catch(() => {});
+}
+
+async function call(path, body) {
+  const raw = body instanceof Blob;
+  let res;
+  try {
+    res = await fetch(SERVER + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': raw ? 'application/octet-stream' : 'application/json', ...(account ? { authorization: 'Bearer ' + account.token } : {}) },
+      body: raw ? body : body && JSON.stringify(body),
+    });
+  } catch { throw Object.assign(new Error('You seem to be offline.'), { offline: true }); }
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401 && account) {
+    // What this device holds stays, for when the same person signs in again.
+    account = null;
+    local('account', null);
+    changed('account');
+  }
+  if (!res.ok) throw Object.assign(new Error(out.error || 'The server failed.'), { status: res.status });
+  return out;
+}
+export const transcribe = async blob => (await call('/transcribe', blob)).text;
+export const summarize = async text => (await call('/summarize', { text })).summary;
+
+// ---------- memos and people ----------
+export const load = async () => { for (const d of await tx('docs', 'readonly', s => s.getAll())) docs.set(d.id, d); };
+export const live = kind => [...docs.values()].filter(d => d.kind === kind && !d.gone);
+export const newId = () => crypto.randomUUID();
+
+export async function put(kind, id, data, gone = false) {
+  // Always newer than the copy it replaces, even when this device's clock is behind.
+  const last = Math.max(Date.now(), (docs.get(id)?.last || 0) + 1);
+  const doc = { id, kind, data: gone ? {} : data, last, gone, dirty: true };
+  await tx('docs', 'readwrite', s => s.put(doc));
+  docs.set(id, doc);
+  changed('docs');
+  sync();
+  return doc;
+}
+
+let running = null, again = false;
+export async function sync() {
+  if (!account) return;
+  if (running) { again = true; return running; }
+  const { token } = account, mine = () => { if (account?.token !== token) throw new Error('Signed out.'); };
+  running = (async () => {
+    try {
+      const out = [...docs.values()].filter(d => d.dirty);
+      for (let i = 0; i < out.length; i += 20) {
+        const some = out.slice(i, i + 20);
+        await call('/docs', { docs: some.map(({ dirty, ...d }) => d) });
+        mine();
+        // A record changed again meanwhile stays marked.
+        const sent = some.filter(d => docs.get(d.id) === d).map(d => ({ ...d, dirty: false }));
+        await tx('docs', 'readwrite', s => { for (const d of sent) s.put(d); });
+        for (const d of sent) docs.set(d.id, d);
+      }
+      let news = false;
+      for (let more = true; more;) {
+        const got = await call('/docs?since=' + (local('seq') || 0));
+        mine();
+        const take = got.docs.filter(d => newer(docs.get(d.id), d));
+        await tx('docs', 'readwrite', s => { for (const d of take) s.put(d); });
+        for (const d of take) { if (docs.get(d.id)?.last !== d.last) news = true; docs.set(d.id, d); }
+        local('seq', got.seq);
+        more = got.more;
+      }
+      if (news) changed('docs');
+      trouble('');
+    } catch (e) {
+      if (account?.token === token) trouble(e.offline ? (unsent() ? 'Offline. Your changes are kept here and will be saved when you are back online.' : 'Offline. Showing the memos kept on this device.') : e.status ? `Saving to your account failed: ${e.message}` : 'This device could not keep your memos.');
+    }
+  })();
+  await running;
+  running = null;
+  if (again) { again = false; return sync(); }
+}
