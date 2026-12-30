@@ -138,7 +138,7 @@ function frame(tab, ...body) {
     finding && h('div', { class: 'find' }, h('input', { class: 'field', type: 'search', dir: 'auto', 'aria-label': 'Search your memos', placeholder: 'Search your memos', enterkeyhint: 'search', autocomplete: 'off', value: filter.words,
       oninput: e => { filter.words = e.target.value; draw(); }, onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') search(false)(); } }),
       h('button', { class: 'icon', 'aria-label': 'Close the search', title: 'Close the search', onclick: search(false) }, icon('close'))),
-    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'), h('button', { class: 'btn rec', 'aria-label': 'Record a new memo', title: 'Record', onclick: record }, icon('mic')),
+    h('div', { class: 'acts' }, h('div', { class: 'new' }, h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'), h('button', { class: 'btn rec', 'aria-label': 'Record a new memo', title: 'Record', onclick: record }, icon('mic'))),
       many && h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), many && canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
   ].filter(Boolean);

@@ -3,8 +3,8 @@
 ## Memos
 
 - Everything needs a Google sign-in.
-- A new memo is recorded with the red button, which shows only a microphone, or written by hand with "Write", on its left. They are in
-  one row with "Summarize" and "Listen", under the filters. The calendar has only the first two. Claude can add written memos too.
+- A new memo is recorded with the microphone, or written by hand with "Write", on its left. The two look like one red button with a thin
+  line between them. They are in one row with "Summarize" and "Listen", under the filters. The calendar has only the first two. Claude can add written memos too.
 - A written memo uses the same form as a recorded one, with its text first. When it is saved without a summary, one is written
   then. If that fails, it is saved without one. One left with nothing in it is not kept.
 - After recording, the transcript is written, then a summary of one to three sentences in the memo's language.
