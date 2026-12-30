@@ -9,7 +9,7 @@ export const local = (k, v) => {
   if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
 };
 const SERVER = local('server') || 'https://memoir.chess-e72.workers.dev'; // a test server can stand in
-const GOOGLE = '174645412629-a0ultq32fe8qcrdcq4rod5h15f8oc5n2.apps.googleusercontent.com'; // public, like on every page with a Google button
+const GOOGLE = '508692825189-agj1p786slssl0lpu2e2no40kfmji92f.apps.googleusercontent.com'; // public, like on every page with a Google button
 
 // ---------- this device's database ----------
 const opened = new Promise((ok, no) => {

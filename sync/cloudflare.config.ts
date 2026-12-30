@@ -11,8 +11,8 @@ export default defineConfig({
 			DB: bindings.d1({ id: "23103e0f-d79e-4f86-a462-45430f4b7622", name: "memoir" }),
 			// Workers AI: speech to text, and summaries.
 			AI: bindings.ai(),
-			// The Google sign-in client's ID, shared with the chess opening trainer. It is public.
-			GOOGLE_CLIENT_ID: bindings.text("174645412629-a0ultq32fe8qcrdcq4rod5h15f8oc5n2.apps.googleusercontent.com"),
+			// The Google sign-in client's ID. It is public: every page that shows a Google button carries it.
+			GOOGLE_CLIENT_ID: bindings.text("508692825189-agj1p786slssl0lpu2e2no40kfmji92f.apps.googleusercontent.com"),
 		},
 	},
 });
