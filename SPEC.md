@@ -18,8 +18,14 @@
 
 - Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
+  Tapping the month above it shows the twelve months, and tapping the year shows twelve years, to jump to one. Those with
+  memos have a dot, and the arrows go to other years.
 - Both views can be filtered by people and tags, each a drop-down with checkboxes that stays open while choosing. A memo
   shows when it has any of the chosen people and any of the chosen tags. Tapping a person or tag on a memo filters by it alone.
+- The magnifier beside the filters opens a search box. It keeps the memos that have all the typed words, or parts of words, in the
+  transcript, the summary, the people or the tags, in both views and together with the filters.
+- The page of one memo shows its date, summary, people and tags, and the transcript on a card. In a language written from right
+  to left, all of it stands on the right.
 - The feed, the calendar and the rows of the menu have icons. The two views show only the icon. The app's
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
@@ -34,7 +40,7 @@
 
 ## Summarizing and listening
 
-- The buttons "Summarize" and "Listen", under the filters in the feed, work on the memos the filter shows, or on all of them when there is no filter.
+- The buttons "Summarize" and "Listen", under the filters in the feed, work on the memos the filter and the search show, or on all of them when there is neither.
 - Summarize opens a page with one summary of about 150 words or less, put together by subject, in the language of most of
   the memos. It is not saved. "Read aloud" reads it. When the memos are too long together, the newest are sent in full and
   older ones by their summaries; the page says how many are covered when some are left out.

@@ -3,7 +3,7 @@
 import * as Store from './store.js';
 import { Recorder, toWav } from './recorder.js';
 import { Speaker, can as canSpeak } from './speaker.js';
-import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays, gather, newestFirst } from './lib.js';
+import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays, gather, newestFirst, hasWords, dirOf } from './lib.js';
 
 const $app = document.getElementById('app'), $dialog = document.getElementById('dialog');
 const SVG = {
@@ -14,7 +14,8 @@ const SVG = {
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
+  edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
 // Builds an element. Text always goes in as text, never as HTML.
@@ -30,11 +31,13 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 const fmt = o => new Intl.DateTimeFormat(undefined, o);
-const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }), short: fmt({ month: 'short' }), week: fmt({ weekday: 'short' }), time: fmt({ hour: 'numeric', minute: '2-digit' }) };
+const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }), short: fmt({ month: 'short' }), week: fmt({ weekday: 'short' }), day: fmt({ weekday: 'long' }), time: fmt({ hour: 'numeric', minute: '2-digit' }) };
 const timeText = t => { const [a, b] = t.split(':').map(Number); return F.time.format(new Date(2000, 0, 1, a, b)); };
 const firstDay = (() => { try { const l = new Intl.Locale(navigator.language), w = l.getWeekInfo?.() || l.weekInfo; return w.firstDay % 7; } catch { return 0; } })();
 
-let notice = '', filter = { people: [], tags: [] }, dropped = '', month = null, picked = dayOf();
+const everything = () => ({ people: [], tags: [], words: null });
+let notice = '', filter = everything(), // words: the text searched for, or null while the search is closed
+  dropped = '', month = null, picked = dayOf(), jump = '', years = 0; // jump: the calendar is choosing a 'month' or a 'year'; years: the first year it shows
 let draft = null; // the new memo not saved yet: {pieces: [{blob, text}], text, summary, date, time, people, tags}
 let form = null;  // the memo on the edit screen, while it is open
 let rec = null;   // the recording under way
@@ -70,8 +73,22 @@ function draw() {
   form = null;
   if (view === 'memo') { const m = memoOf(id); if (!m) return go('', true); return void $app.replaceChildren(page(m)); }
   if (view === 'summary') { if (!sumUp) return go('', true); return void $app.replaceChildren(summaryPage()); }
-  if (view === 'people' || view === 'tags') return void $app.replaceChildren(view === 'people' ? peoplePage() : tagsPage());
-  $app.replaceChildren(...(view === 'calendar' ? calendar() : feed()));
+  if (view === 'people' || view === 'tags') {
+    // A name being typed outlives a redraw, such as one after a sync.
+    const old = $app.querySelector('.person input'), typed = old?.value, on = old && document.activeElement === old;
+    $app.replaceChildren(view === 'people' ? peoplePage() : tagsPage());
+    const box = $app.querySelector('.person input');
+    if (box && typed) box.value = typed;
+    if (box && on) box.focus({ preventScroll: true });
+    return;
+  }
+  if (view !== 'calendar') jump = '';
+  const fresh = view === 'calendar' ? calendar() : feed(), at = fresh.findIndex(el => el.className === 'find'), box = $app.querySelector('.find');
+  // The search box stays in its place while it is typed in, so that the keyboard stays open. Everything around it is new.
+  if (at < 0 || !box || document.activeElement !== box.firstChild || box.firstChild.value !== filter.words) return void $app.replaceChildren(...fresh);
+  for (const el of [...$app.children]) if (el !== box) el.remove();
+  box.before(...fresh.slice(0, at));
+  box.after(...fresh.slice(at + 1));
 }
 const memoOf = id => Store.live('memo').find(m => m.id === id);
 
@@ -98,27 +115,33 @@ function frame(tab, ...body) {
       const now = document.querySelector('.drop[open] .drop-list');
       if (now) { now.scrollTop = at; now.querySelector(`[data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); }
     } }), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
-  const on = filter.people.length + filter.tags.length > 0;
+  const on = filter.people.length + filter.tags.length > 0, finding = filter.words !== null;
+  const search = open => () => { filter.words = open ? '' : null; draw(); if (open) document.querySelector('.find input').focus(); };
   return [
     h('header', { class: 'top' }, h('h1', {}, h('img', { src: 'icons/icon.svg', alt: '', width: 32, height: 32 }), 'Memoir'),
       h('nav', { class: 'tabs', 'aria-label': 'Views' }, h('a', { href: './', 'aria-label': 'Feed', title: 'Feed', 'aria-current': tab === 'feed' && 'page', onclick: e => { e.preventDefault(); home(); } }, icon('feed')), h('a', { href: '#calendar', 'aria-label': 'Calendar', title: 'Calendar', 'aria-current': tab === 'calendar' && 'page' }, icon('calendar'))),
       h('button', { class: 'icon', 'aria-label': 'Menu', onclick: menu }, icon('menu'))),
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
     draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
-    (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
-      choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t])),
-      on && h('button', { class: 'icon', 'aria-label': 'Clear the filters', title: 'Clear the filters', onclick: () => { filter = { people: [], tags: [] }; draw(); } }, icon('close'))),
+    (memos.length > 0 || people.length > 0) && h('div', { class: 'filters' },
+      (people.length > 0 || tags.length > 0) && [choose('people', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tags', 'All tags', tags.map(t => [t, '#' + t]))],
+      on && h('button', { class: 'icon', 'aria-label': 'Clear the filters', title: 'Clear the filters', onclick: () => { filter = { ...everything(), words: filter.words }; draw(); } }, icon('close')),
+      h('button', { class: 'icon look', 'aria-label': 'Search', title: 'Search', 'aria-expanded': String(finding), onclick: search(!finding) }, icon('search'))),
+    finding && h('div', { class: 'find' }, h('input', { class: 'field', type: 'search', dir: 'auto', 'aria-label': 'Search your memos', placeholder: 'Search your memos', enterkeyhint: 'search', autocomplete: 'off', value: filter.words,
+      oninput: e => { filter.words = e.target.value; draw(); }, onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') search(false)(); } }),
+      h('button', { class: 'icon', 'aria-label': 'Close the search', title: 'Close the search', onclick: search(false) }, icon('close'))),
     tab === 'feed' && shown().length > 0 && h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
     h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
 }
-const shown = () => Store.live('memo').filter(m => matches(m, filter));
+const words = () => (filter.words || '').trim();
+const shown = () => Store.live('memo').filter(m => matches(m, filter) && (!words() || hasWords([m.data.text, m.data.summary, ...(m.data.people || []).map(nameOf), ...(m.data.tags || []).map(t => '#' + t)].join('\n'), words())));
 
 function chips(d) {
   const people = (d.people || []).filter(nameOf);
   if (!people.length && !d.tags?.length) return null;
-  const pick = f => () => { filter = { people: [], tags: [], ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
+  const pick = f => () => { filter = { ...everything(), ...f }; if (location.hash.startsWith('#memo')) home(); else { draw(); scrollTo(0, 0); } };
   return h('div', { class: 'chips' }, people.map(p => h('button', { class: 'chip', dir: 'auto', title: 'Show memos about this person', onclick: pick({ people: [p] }) }, nameOf(p))),
     (d.tags || []).map(t => h('button', { class: 'chip tag', dir: 'auto', title: 'Show memos with this tag', onclick: pick({ tags: [known(allTags(Store.live('memo')), t)] }) }, '#' + t)));
 }
@@ -131,18 +154,35 @@ function dayBlock(day, memos) {
 }
 function feed() {
   const days = byDay(shown());
-  const none = filter.people.length + filter.tags.length ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, 'Try another person or tag.'))
+  const none = words() || filter.people.length + filter.tags.length ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, words() ? 'Try other words, or fewer.' : 'Try another person or tag.'))
     : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking.'));
   return frame('feed', installBar(), ...(days.size ? [...days].map(([d, ms]) => dayBlock(d, ms)) : [none]));
 }
 function calendar() {
   month ??= (d => ({ y: d.getFullYear(), m: d.getMonth() }))(dateOf(picked));
-  const days = byDay(shown()), cells = monthDays(month.y, month.m, firstDay), title = F.month.format(new Date(month.y, month.m, 1));
-  const move = by => () => { const d = new Date(month.y, month.m + by, 1); month = { y: d.getFullYear(), m: d.getMonth() }; draw(); };
-  const on = days.get(picked);
-  return frame('calendar',
-    h('div', { class: 'month' }, h('h2', { 'aria-live': 'polite' }, title), h('button', { class: 'link', onclick: () => { picked = dayOf(); month = null; draw(); } }, 'Today'),
-      h('button', { class: 'icon', 'aria-label': 'Previous month', onclick: move(-1) }, icon('back')), h('button', { class: 'icon', 'aria-label': 'Next month', onclick: move(1) }, icon('next'))),
+  const days = byDay(shown()), now = new Date(), on = days.get(picked);
+  const show = (y, m) => { const d = new Date(y, m, 1); month = { y: d.getFullYear(), m: d.getMonth() }; draw(); };
+  // The month and the year in the title are buttons, in the order the device's language puts them.
+  const choose = what => () => { jump = jump === what ? '' : what; years = month.y - 7; draw(); document.querySelector(`.title [data-k=${what}]`)?.focus({ preventScroll: true }); };
+  const title = F.month.formatToParts(new Date(month.y, month.m, 1)).map(({ type, value }) => (type === 'month' || type === 'year'
+    ? h('button', { 'data-k': type, 'aria-expanded': String(jump === type), title: type === 'month' ? 'Choose a month' : 'Choose a year', onclick: choose(type) }, value) : value));
+  // The arrows go by a month, or by what the list being chosen from shows: a year of months, or twelve years.
+  const step = by => () => { if (jump === 'year') { years += by * 12; draw(); } else if (jump) show(month.y + by, month.m); else show(month.y, month.m + by); };
+  const [back, next] = { '': ['Previous month', 'Next month'], month: ['Previous year', 'Next year'], year: ['Earlier years', 'Later years'] }[jump];
+  const has = start => [...days.keys()].some(d => d.startsWith(start));
+  const option = (text, label, mine, current, start, go) => h('button', { class: ['cell', has(start) && 'has', current && 'today'].filter(Boolean).join(' '), 'aria-pressed': String(mine), 'aria-label': label + (has(start) ? ', has memos' : ''), onclick: () => { jump = ''; go(); } }, text, h('i', {}, has(start) && h('u')));
+  const top = h('div', { class: 'month' }, h('h2', { class: 'title' }, title), h('button', { class: 'link', onclick: () => { picked = dayOf(); month = null; jump = ''; draw(); } }, 'Today'),
+    h('button', { class: 'icon', 'aria-label': back, onclick: step(-1) }, icon('back')), h('button', { class: 'icon', 'aria-label': next, onclick: step(1) }, icon('next')));
+  if (jump) {
+    const list = Array.from({ length: 12 }, (_, i) => {
+      if (jump === 'year') { const y = years + i; return option(y, String(y), y === month.y, y === now.getFullYear(), `${y}-`, () => show(y, month.m)); }
+      const d = new Date(month.y, i, 1);
+      return option(F.short.format(d), F.month.format(d), i === month.m, month.y === now.getFullYear() && i === now.getMonth(), dayOf(d).slice(0, 8), () => show(month.y, i));
+    });
+    return frame('calendar', top, h('div', { class: 'grid jump' }, list));
+  }
+  const cells = monthDays(month.y, month.m, firstDay);
+  return frame('calendar', top,
     h('div', { class: 'grid' }, cells.slice(0, 7).map(c => h('span', {}, F.week.format(dateOf(c.day)))), cells.map(c => {
       const n = days.get(c.day)?.length || 0;
       return h('button', { class: ['cell', c.out && 'out', n && 'has', c.day === dayOf() && 'today'].filter(Boolean).join(' '), 'aria-pressed': String(c.day === picked), 'aria-label': `${F.full.format(dateOf(c.day))}, ${n === 1 ? '1 memo' : n ? n + ' memos' : 'no memos'}`,
@@ -153,7 +193,7 @@ function calendar() {
 
 // ---------- many memos at once: one summary, or read aloud ----------
 let sumUp = null; // the summary on the #summary page: {key, about, of, used, text, error}
-const about = () => [...filter.people.map(nameOf), ...filter.tags.map(t => '#' + t)].join(', ');
+const about = () => [...filter.people.map(nameOf), ...filter.tags.map(t => '#' + t), ...(words() ? [`“${words()}”`] : [])].join(', ');
 function sumMemos() {
   const memos = shown(), key = JSON.stringify([about(), memos.map(m => [m.id, m.last]).sort()]);
   // The same memos as last time have the same summary.
@@ -204,12 +244,15 @@ function drawPlayer() {
 }
 
 function page(m) {
-  const d = m.data;
+  const d = m.data, date = dateOf(d.date);
   return h('main', {},
-    h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}), h('button', { class: 'btn bad', onclick: () => remove(m) }, 'Delete'), h('button', { class: 'btn main', onclick: () => go('#edit/' + m.id) }, 'Edit')),
-    h('p', { class: 'when' }, F.full.format(dateOf(d.date)) + (d.time ? ', ' + timeText(d.time) : '')),
-    d.summary && h('p', { class: 'sum', dir: 'auto' }, d.summary), chips(d),
-    h('h2', { class: 'lab' }, 'Transcript'), h('p', { class: 'full', dir: 'auto' }, d.text));
+    h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}),
+      h('button', { class: 'btn bad', onclick: () => remove(m) }, icon('trash'), 'Delete'), h('button', { class: 'btn main', onclick: () => go('#edit/' + m.id) }, icon('edit'), 'Edit')),
+    // All of it stands on the side the memo's language starts from.
+    h('article', { class: 'one', dir: dirOf(d.text) },
+      h('div', { class: 'date' }, h('b', {}, date.getDate()), h('p', {}, h('bdi', {}, F.month.format(date)), h('br'), h('bdi', {}, F.day.format(date) + (d.time ? ', ' + timeText(d.time) : '')))),
+      d.summary && h('p', { class: 'sum', dir: dirOf(d.summary) }, d.summary), chips(d),
+      h('section', {}, h('h2', {}, 'Transcript'), h('p', { class: 'full' }, d.text))));
 }
 let depth = 0; // screens opened since the app started, so Back never leaves the app
 const leave = () => (depth > 0 ? history.back() : go('', true));
@@ -248,12 +291,12 @@ function listPage(title, rows, none, ...more) {
     h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', {}, title)),
     rows.length ? h('div', { class: 'list' }, rows.map(({ name, find, edit }) => {
       const n = Store.live('memo').filter(m => matches(m, find)).length;
-      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { people: [], tags: [], ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
+      return h('div', { class: 'row' }, h('button', { class: 'pick-row', onclick: () => { filter = { ...everything(), ...find }; home(); scrollTo(0, 0); } }, h('bdi', {}, name), h('span', {}, n === 1 ? '1 memo' : n + ' memos')),
         h('button', { class: 'icon', 'aria-label': `Edit ${name}`, onclick: edit }, icon('edit')));
     })) : h('p', { class: 'hint' }, none), ...more);
 }
 const peoplePage = () => listPage('People', names().map(p => ({ name: p.data.name, find: { people: [p.id] }, edit: () => editPerson(p) })), 'Nobody here yet. Add the people your memos are about.',
-  h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); addPerson(new FormData(e.target).get('name')); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
+  h('form', { class: 'person', style: 'margin-top:18px', onsubmit: e => { e.preventDefault(); const name = new FormData(e.target).get('name'); e.target.reset(); addPerson(name); } }, h('input', { class: 'field', name: 'name', dir: 'auto', placeholder: 'New person', 'aria-label': 'New person', autocomplete: 'off' }), h('button', { class: 'btn' }, 'Add')),
   'contacts' in navigator ? h('button', { class: 'link', onclick: fromPhone }, 'Add from phone contacts') : null);
 const tagsPage = () => listPage('Tags', allTags(Store.live('memo')).map(t => ({ name: '#' + t, find: { tags: [t] }, edit: () => editTag(t) })), 'No tags yet. Add them to a memo when you save or edit it.');
 
@@ -309,7 +352,7 @@ async function signOut() {
   const lost = [Store.unsent() && 'Some changes have not reached your account yet.', draft && 'You have a memo that is not saved.'].filter(Boolean).join(' ');
   if (lost && !(await ask('Sign out anyway?', lost + ' Signing out removes them from this device.', [['Stay', false], ['Sign out', true, 'bad']]))) return;
   draft = form = null;
-  filter = { people: [], tags: [] };
+  filter = everything();
   await Store.signOut();
   if ($dialog.open) $dialog.close();
   go('', true);
@@ -470,7 +513,7 @@ function editor(d, memo) {
     save.disabled = true;
     try { await Store.put('memo', id, data); } catch { save.disabled = false; return void ask('This memo was not saved', 'This device has no room to keep it. Free some space and try again.', [['OK', true, 'main']]); }
     form = null;
-    if (isNew) { draft = null; clearTimeout(late); await keepDraft(); filter = { people: [], tags: [] }; go('', true); scrollTo(0, 0); } else leave();
+    if (isNew) { draft = null; clearTimeout(late); await keepDraft(); filter = everything(); go('', true); scrollTo(0, 0); } else leave();
   }
   async function quit() {
     if (isNew) return void dropDraft();

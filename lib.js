@@ -22,6 +22,12 @@ const same = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }) ==
 export const matches = (memo, { person, tag, people = person ? [person] : [], tags = tag ? [tag] : [] }) =>
   (!people.length || people.some(p => (memo.data.people || []).includes(p))) && (!tags.length || (memo.data.tags || []).some(t => known(tags, t)));
 
+// Whether a text has all the words, in any order, whatever the case, accents or vowel marks. Part of a word is enough.
+const fold = t => t.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+export function hasWords(text, words) {
+  const t = fold(text);
+  return fold(words).split(/\s+/).every(w => t.includes(w));
+}
 export const cleanTag = t => t.trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 export const cleanName = t => t.trim().replace(/\s+/g, ' ').slice(0, 80);
 // The entry already in the list that this text means, whatever its capitals.
@@ -51,6 +57,7 @@ export const newer = (mine, theirs) => !mine || theirs.last >= mine.last;
 
 // The language to read a text aloud in, told by its letters. Latin letters are taken for the device's own language.
 const LETTERS = { he: /[\u0590-\u05ff]/g, ar: /[\u0600-\u06ff]/g, ru: /[\u0400-\u04ff]/g, el: /[\u0370-\u03ff]/g, hi: /[\u0900-\u097f]/g, th: /[\u0e00-\u0e7f]/g, ja: /[\u3040-\u30ff]/g, ko: /[\uac00-\ud7af]/g, zh: /[\u4e00-\u9fff]/g };
+export const dirOf = text => (['he', 'ar'].includes(langOf(text)) ? 'rtl' : 'ltr');
 export function langOf(text, home = 'en') {
   const own = home.toLowerCase().split('-')[0], count = r => (text.match(r) || []).length;
   let best = own in LETTERS ? 'en' : own, most = count(/[a-z\u00c0-\u024f]/gi);

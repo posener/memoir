@@ -1,6 +1,6 @@
 // `node check.js`: checks the small functions, and the server from sign-in to summaries, with a database in memory.
 import assert from 'node:assert/strict';
-import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock, langOf, sayable, gather } from './lib.js';
+import { byDay, matches, cleanTag, allTags, renameTag, monthDays, newer, clock, langOf, dirOf, hasWords, sayable, gather } from './lib.js';
 import worker from './sync/src/index.js';
 import { testEnv } from './sync/dev.js';
 
@@ -16,6 +16,8 @@ await check('filters', () => {
   const m = memo('2026-01-02', '', 1, { people: ['p1'], tags: ['Work'] });
   assert(matches(m, {}) && matches(m, { people: ['p1'], tags: ['work'] }) && matches(m, { people: ['p2', 'p1'], tags: ['home', 'work'] }));
   assert(matches(m, { person: 'p1', tag: 'work' }) && !matches(m, { person: 'p2' }) && !matches(m, { tag: 'home' }));
+  assert(hasWords('Lunch at the Café', ' cafe LUN ') && hasWords('שָׁלוֹם לכולם', 'שלום') && hasWords('anything', '') && !hasWords('Lunch', 'lunch dinner'));
+  assert(dirOf('פגישה עם Dana') === 'rtl' && dirOf('Met דנה at noon') === 'ltr' && dirOf('') === 'ltr');
   assert(!matches(m, { people: ['p2', 'p3'] }) && !matches(m, { people: ['p1'], tags: ['home'] }));
 });
 await check('renaming a tag', () => {
