@@ -16,7 +16,8 @@
 
 ## Views
 
-- Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
+- Feed: grouped by day, newest first. On one day, memos with a time come first, latest first. A row with the
+  year stands above the memos of each year but this one. It sticks below the top bar until the next year takes its place.
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
   Tapping the month above it shows the twelve months, and tapping the year shows twelve years, to jump to one. Those with
   memos have a dot, and the arrows go to other years.

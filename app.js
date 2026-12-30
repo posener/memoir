@@ -11,7 +11,7 @@ const SVG = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
   play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   feed: '<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/>', calendar: '<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
-  people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', user: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.500 18.500c1-2.500 3-3.500 5.500-3.500s4.500 1 5.500 3.500"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
   claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
@@ -31,7 +31,7 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 const fmt = o => new Intl.DateTimeFormat(undefined, o);
-const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }), short: fmt({ month: 'short' }), week: fmt({ weekday: 'short' }), day: fmt({ weekday: 'long' }), time: fmt({ hour: 'numeric', minute: '2-digit' }) };
+const F = { full: fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), month: fmt({ month: 'long', year: 'numeric' }), short: fmt({ month: 'short' }), week: fmt({ weekday: 'short' }), day: fmt({ weekday: 'long' }), year: fmt({ year: 'numeric' }), time: fmt({ hour: 'numeric', minute: '2-digit' }) };
 const timeText = t => { const [a, b] = t.split(':').map(Number); return F.time.format(new Date(2000, 0, 1, a, b)); };
 const firstDay = (() => { try { const l = new Intl.Locale(navigator.language), w = l.getWeekInfo?.() || l.weekInfo; return w.firstDay % 7; } catch { return 0; } })();
 
@@ -150,15 +150,19 @@ const cut = t => (t.length > 180 ? t.slice(0, 180).replace(/\s+\S*$/, '') + '…
 const sideOf = d => dirOf(`${d.summary || ''} ${d.text}`);
 const card = m => h('article', { class: 'memo', dir: sideOf(m.data) }, m.data.time && h('time', {}, h('bdi', {}, timeText(m.data.time))), h('a', { class: 'open', href: '#memo/' + m.id }, m.data.summary || cut(m.data.text)), chips(m.data));
 
-function dayBlock(day, memos) {
-  const d = dateOf(day), old = d.getFullYear() !== new Date().getFullYear();
+function dayBlock(day, memos, old = false) {
+  const d = dateOf(day);
   return h('section', { class: 'day' }, h('h2', { 'aria-label': F.full.format(d) }, h('b', {}, d.getDate()), F.short.format(d) + (old ? ' ' + d.getFullYear() : ''), h('br'), day === dayOf() ? 'Today' : F.week.format(d)), h('div', { class: 'memos' }, memos.map(card)));
 }
 function feed() {
   const days = byDay(shown());
   const none = words() || filter.people.length + filter.tags.length ? h('div', { class: 'empty' }, h('h2', {}, 'No memos match'), h('p', {}, words() ? 'Try other words, or fewer.' : 'Try another person or tag.'))
     : h('div', { class: 'empty' }, h('h2', {}, 'No memos yet'), h('p', {}, 'Tap the red button and start talking.'));
-  return frame('feed', installBar(), ...(days.size ? [...days].map(([d, ms]) => dayBlock(d, ms)) : [none]));
+  // Each year is a part of its own, so that its title sticks under the top bar until the next one takes its place. This year has no title.
+  const years = new Map();
+  for (const [d, ms] of days) { const y = d.slice(0, 4); years.set(y, [...(years.get(y) || []), dayBlock(d, ms)]); }
+  const list = [...years].map(([y, blocks]) => h('section', {}, y !== dayOf().slice(0, 4) && h('h2', { class: 'year' }, F.year.format(new Date(+y, 0, 1))), blocks));
+  return frame('feed', installBar(), ...(list.length ? list : [none]));
 }
 function calendar() {
   month ??= (d => ({ y: d.getFullYear(), m: d.getMonth() }))(dateOf(picked));
@@ -190,7 +194,7 @@ function calendar() {
       return h('button', { class: ['cell', c.out && 'out', n && 'has', c.day === dayOf() && 'today'].filter(Boolean).join(' '), 'aria-pressed': String(c.day === picked), 'aria-label': `${F.full.format(dateOf(c.day))}, ${n === 1 ? '1 memo' : n ? n + ' memos' : 'no memos'}`,
         onclick: () => { picked = c.day; month = null; draw(); } }, c.n, h('i', {}, Array.from({ length: Math.min(n, 3) }, () => h('u'))));
     })),
-    on ? dayBlock(picked, on) : h('div', { class: 'empty' }, h('p', {}, `No memos on ${F.full.format(dateOf(picked))}.`)));
+    on ? dayBlock(picked, on, dateOf(picked).getFullYear() !== now.getFullYear()) : h('div', { class: 'empty' }, h('p', {}, `No memos on ${F.full.format(dateOf(picked))}.`)));
 }
 
 // ---------- many memos at once: one summary, or read aloud ----------
@@ -292,7 +296,7 @@ function menu() {
     } }, z)))),
     canInstall() && h('div', { class: 'list' }, h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app'))),
     claude,
-    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
+    h('div', { class: 'who' }, icon('user'), h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
 }
 // A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
