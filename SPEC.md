@@ -27,6 +27,19 @@
   feed is set, so more memos fit on a screen.
 - Text runs right to left where its language does. Light and dark follow the device.
 
+## Summarizing and listening
+
+- Above the feed, "Summarize" and "Listen" work on the memos the filter shows, or on all of them when there is no filter.
+- Summarize opens a page with one summary of about 150 words or less, put together by subject, in the language of most of
+  the memos. It is not saved. "Read aloud" reads it. When the memos are too long together, the newest are sent in full and
+  older ones by their summaries; the page says how many are covered when some are left out.
+- Listen reads the transcripts one after another, newest first, each after its date. The player at the bottom has back,
+  play or pause, next and stop. It is there only while reading or paused, on every screen, and goes away at the end. Back starts the memo again, or goes to the one
+  before within its first three seconds. It takes the record button's place while it is open. Recording stops it.
+- The voice is the device's own (the browser's speech synthesis), because recordings are not kept. The language is told by
+  the letters: Hebrew, Arabic, Russian and others by their own, and Latin letters by the device's language. When the device
+  has no voice for it, the player says so.
+
 ## Installing
 
 - On a phone, the feed and the sign-in page show "Install as an app" until Memoir is installed. The menu has it too, also
@@ -64,6 +77,7 @@
 | `privacy.html` | what is stored, for people signing in |
 | `store.js` | account, the device's copy, sync |
 | `recorder.js` | microphone |
+| `speaker.js` | reading aloud |
 | `lib.js` | small functions without a page |
 | `check.js` | checks of `lib.js` and the server |
 | `sync/` | the server; `sync/dev.js` runs it locally with made-up speech and summaries |

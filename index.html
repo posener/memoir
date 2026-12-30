@@ -127,6 +127,18 @@ dialog .bar .btn{flex:1 1 auto}
 .pick-row span{flex:none;color:var(--soft);font-size:15px;font-weight:400}
 .list .icon{flex:none;color:var(--soft)}
 .list .icon svg{width:20px;height:20px}
+/* what can be done with the memos the filter shows, and the player that reads them */
+.acts{display:flex;gap:18px;margin:-8px 0 0}
+.acts .link{text-decoration:none}
+.acts .clear{margin-inline-start:auto;text-decoration:underline}
+#player{position:fixed;z-index:6;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 18px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px}
+#player .now{flex:0 1 460px;min-width:0;line-height:1.3}
+#player .now a{display:block;color:inherit;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#player .now span{font-size:14px;color:var(--soft)}
+#player .keys{display:flex;flex:none}
+#player .icon:disabled{opacity:.35;cursor:default}
+#player [data-k=main]{background:var(--deep);color:var(--on);margin:0 4px}
+.playing .rec{display:none}
 /* the text size chosen in the menu. The rules above are Large; the others also close up the feed, so more memos fit */
 html:not([data-size=Large]) .memo a.open{font-size:15px;line-height:1.35}
 html:not([data-size=Large]) .memo{padding:8px 12px;border-radius:11px}
@@ -156,6 +168,7 @@ html[data-size=Small] .full{font-size:14px}
 </head>
 <body>
 <div id="app"></div>
+<section id="player" aria-label="Reading aloud" hidden></section>
 <dialog id="dialog"></dialog>
 <noscript>Memoir needs JavaScript.</noscript>
 <script type="module" src="app.js"></script>

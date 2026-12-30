@@ -1,13 +1,15 @@
-// The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #record, #review
+// The screens. Each one is drawn from the address's #fragment: the feed, #calendar, #people, #tags, #summary, #record, #review
 // (a new memo after recording), #memo/<id> and #edit/<id>.
 import * as Store from './store.js';
 import { Recorder, toWav } from './recorder.js';
-import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays } from './lib.js';
+import { Speaker, can as canSpeak } from './speaker.js';
+import { dayOf, dateOf, clock, byDay, matches, cleanTag, cleanName, known, allTags, renameTag, monthDays, gather, newestFirst } from './lib.js';
 
 const $app = document.getElementById('app'), $dialog = document.getElementById('dialog');
 const SVG = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
 };
 const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return t.content.firstChild; };
@@ -52,12 +54,13 @@ function ask(title, text, answers) {
 // ---------- drawing ----------
 function draw() {
   const [view, id] = location.hash.slice(1).split('/');
-  if (!Store.account) return $app.replaceChildren(door());
+  if (!Store.account) { hush(); sumUp = null; return $app.replaceChildren(door()); }
   if (view === 'record') { if (!rec) return go('', true); return; }
   if (view === 'review') { if (!draft) return go('', true); if (form?.draft !== draft) $app.replaceChildren(editor(draft)); return; }
   if (view === 'edit') { const m = memoOf(id); if (!m) return go('', true); if (form?.id !== id) $app.replaceChildren(editor(null, m)); return; }
   form = null;
   if (view === 'memo') { const m = memoOf(id); if (!m) return go('', true); return void $app.replaceChildren(page(m)); }
+  if (view === 'summary') { if (!sumUp) return go('', true); return void $app.replaceChildren(summaryPage()); }
   if (view === 'people' || view === 'tags') return void $app.replaceChildren(view === 'people' ? peoplePage() : tagsPage());
   $app.replaceChildren(...(view === 'calendar' ? calendar() : feed()));
 }
@@ -84,8 +87,10 @@ function frame(tab, ...body) {
     notice && h('div', { class: 'note bad', role: 'status' }, h('p', {}, notice)),
     draft && h('div', { class: 'note' }, h('p', {}, 'You have a memo that is not saved yet.'), h('button', { class: 'btn main', onclick: () => go('#review') }, 'Continue'), h('button', { class: 'btn', onclick: dropDraft }, 'Discard')),
     (people.length > 0 || tags.length > 0) && h('div', { class: 'filters' },
-      choose('person', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tag', 'All tags', tags.map(t => [t, '#' + t])),
-      (filter.person || filter.tag) && h('button', { class: 'link', onclick: () => { filter = { person: '', tag: '' }; draw(); } }, 'Clear')),
+      choose('person', 'Everyone', people.map(p => [p.id, p.data.name])), choose('tag', 'All tags', tags.map(t => [t, '#' + t]))),
+    (tab === 'feed' && memos.length > 0 || filter.person || filter.tag) && h('div', { class: 'acts' },
+      tab === 'feed' && shown().length > 0 && [h('button', { class: 'link', onclick: sumMemos }, 'Summarize'), canSpeak && h('button', { class: 'link', onclick: listen }, 'Listen')],
+      (filter.person || filter.tag) && h('button', { class: 'link clear', onclick: () => { filter = { person: '', tag: '' }; draw(); } }, 'Clear')),
     ...body,
     h('button', { class: 'rec', 'aria-label': 'Record a new memo', onclick: record }, icon('mic')),
   ].filter(Boolean);
@@ -126,6 +131,58 @@ function calendar() {
         onclick: () => { picked = c.day; month = null; draw(); } }, c.n, h('i', {}, Array.from({ length: Math.min(n, 3) }, () => h('u'))));
     })),
     on ? dayBlock(picked, on) : h('div', { class: 'empty' }, h('p', {}, `No memos on ${F.full.format(dateOf(picked))}.`)));
+}
+
+// ---------- many memos at once: one summary, or read aloud ----------
+let sumUp = null; // the summary on the #summary page: {key, about, of, used, text, error}
+const about = () => [filter.person && nameOf(filter.person), filter.tag && '#' + filter.tag].filter(Boolean).join(', ');
+function sumMemos() {
+  const memos = shown(), key = JSON.stringify([about(), memos.map(m => [m.id, m.last]).sort()]);
+  // The same memos as last time have the same summary.
+  if (sumUp?.key !== key) { sumUp = { key, about: about(), of: memos.length, ...gather(memos) }; writeSum(sumUp); }
+  go('#summary');
+}
+async function writeSum(s) {
+  s.error = s.said = '';
+  const show = () => { if (sumUp === s && location.hash === '#summary' && !editing()) draw(); };
+  show();
+  try { s.said = await Store.overview(s.text, s.about); } catch (e) { s.error = e.message; }
+  show();
+}
+function summaryPage() {
+  const s = sumUp, some = s.used < s.of ? `The newest ${s.used} of ${s.of} memos` : s.of === 1 ? '1 memo' : `${s.of} memos`;
+  return h('main', {},
+    h('div', { class: 'back' }, h('button', { class: 'icon', 'aria-label': 'Back', onclick: leave }, icon('back')), h('h1', { dir: 'auto' }, s.about || 'All memos')),
+    h('p', { class: 'when' }, some),
+    s.said ? h('p', { class: 'full', dir: 'auto' }, s.said) : s.error ? h('p', { role: 'alert' }, `The summary was not written. ${s.error}`) : h('p', { class: 'hint busy', role: 'status' }, 'Summarizing…'),
+    (s.said || s.error) && h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: () => writeSum(s) }, s.error ? 'Try again' : 'Write it again'),
+      s.said && canSpeak && h('button', { class: 'btn main', onclick: () => start([{ title: 'Summary' + (s.about ? ': ' + s.about : ''), href: '#summary', text: () => [s.said] }]) }, 'Read aloud')));
+}
+
+let speaker = null;
+const $player = document.getElementById('player');
+function listen() {
+  const spoken = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), seen = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+  start(shown().sort(newestFirst).map(m => {
+    const day = () => spoken.format(dateOf((memoOf(m.id) || m).data.date));
+    return { id: m.id, get title() { return seen.format(dateOf((memoOf(m.id) || m).data.date)); }, href: '#memo/' + m.id, text: () => { const now = memoOf(m.id); return now ? [day() + '.', now.data.text] : []; } }; // one deleted meanwhile is passed over
+  }));
+}
+function start(items) { hush(); speaker = new Speaker(items, drawPlayer); speaker.play(); }
+function hush() { speaker?.stop(); speaker = null; drawPlayer(); }
+// The player is there only while something is read aloud or paused.
+function drawPlayer() {
+  if (speaker?.done) speaker = null;
+  const s = speaker, held = $player.contains(document.activeElement) && document.activeElement.dataset.k;
+  $player.hidden = !s;
+  document.body.classList.toggle('playing', !!s);
+  if (!s) return $player.replaceChildren();
+  const n = s.items.length, i = Math.max(s.at, 0), it = s.items[i];
+  const key = (k, label, f, off) => h('button', { class: 'icon', 'data-k': k, 'aria-label': label, disabled: off, onclick: f }, icon(k === 'main' ? (s.playing ? 'pause' : 'play') : k));
+  $player.replaceChildren(
+    h('div', { class: 'now' }, h('a', { href: it.href, dir: 'auto' }, it.title), h('span', { role: 'status' }, s.trouble || (n > 1 ? `${i + 1} of ${n}` : ''))),
+    h('div', { class: 'keys' }, key('prev', 'Back', () => s.back()), key('main', s.playing ? 'Pause' : 'Play', () => (s.playing ? s.pause() : s.play())), key('skip', 'Next', () => s.next(), i >= n - 1), key('close', 'Stop reading', hush)));
+  if (held) $player.querySelector(`[data-k=${held}]`)?.focus();
 }
 
 function page(m) {
@@ -246,6 +303,7 @@ async function dropDraft() {
 }
 async function record() {
   if (rec) return;
+  hush(); // so it does not record itself
   if (draft) {
     const say = await ask('Finish your last memo first?', 'It has not been saved yet.', [['Discard it', 'drop', 'bad'], ['Continue it', 'on', 'main']]);
     if (say === 'on') return go('#review');

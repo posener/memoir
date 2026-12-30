@@ -98,6 +98,7 @@ async function call(path, body) {
 }
 export const transcribe = async blob => (await call('/transcribe', blob)).text;
 export const summarize = async text => (await call('/summarize', { text })).summary;
+export const overview = async (text, about) => (await call('/overview', { text, about })).summary; // of many memos
 
 // ---------- memos and people ----------
 export const load = async () => { for (const d of await tx('docs', 'readonly', s => s.getAll())) docs.set(d.id, d); };
