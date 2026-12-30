@@ -10,6 +10,6 @@ Voice memos that write themselves down.
 - Choose the date, a time if you like, the people it is about, and tags.
 - Read your memos as a feed, newest first, or in a calendar that marks the days with memos. Filter by person or tag.
 
-It installs as an app from the browser's menu, and opens offline with the memos kept on the device.
+It installs as an app: on a phone, tap **Install as an app** on the home page. It opens offline with the memos kept on the device.
 
 The page is plain HTML, CSS and JavaScript with no build step. The server in `sync/` is a Cloudflare Worker with a D1 database. It uses Workers AI to write transcripts and summaries, and it does not keep recordings.

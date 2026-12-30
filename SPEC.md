@@ -21,6 +21,12 @@
 - Both views can be filtered by one person and one tag together. Tapping a person or tag on a memo filters by it.
 - Text runs right to left where its language does. Light and dark follow the device.
 
+## Installing
+
+- On a phone, the feed and the sign-in page show "Install as an app" until Memoir is installed. On Android it opens the
+  browser's own install prompt, and shows only when the browser offers one. On iPhone and iPad it explains Add to Home
+  Screen, and "It is installed" puts it away, because the browser cannot tell. Computers do not show it.
+
 ## Recording
 
 - Recorded in pieces of one to two and a half minutes, cut at a pause, and written down while recording goes on.
