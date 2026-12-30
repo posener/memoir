@@ -75,5 +75,7 @@
   `"http://localhost:8787"`.
 - The repository is public. Keep secrets and personal data out of it.
 - A push to `main` updates the live site.
-- The server is published on its own, from `sync/`, with `npx cf deploy`. New files in `sync/migrations/` are
-  applied before that, with `npx cf d1 migrations apply <database id>`.
+- A push to `main` that changes `sync/` also publishes the server, with `.github/workflows/server.yml`: new files in
+  `sync/migrations/` are applied first, then the Worker is deployed. It uses the repository secret `CLOUDFLARE_API_TOKEN`,
+  which may edit Workers and D1 in the Cloudflare account. Without the secret it publishes nothing and says so.
+- By hand, from `sync/`: `npx cf d1 migrations apply <database id>`, then `npx cf deploy`.
