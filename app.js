@@ -266,23 +266,32 @@ const SIZES = ['Small', 'Medium', 'Large'];
 const textSize = () => (SIZES.includes(Store.local('text-size')) ? Store.local('text-size') : 'Medium');
 const setSize = () => { document.documentElement.dataset.size = textSize(); };
 setSize();
+async function cutClaude() {
+  if (await ask('Disconnect Claude?', 'Claude will no longer see or change your memos. You can connect it again later.', [['Cancel', false], ['Disconnect', true, 'bad']])) {
+    try { await Store.claude.disconnect(); } catch (e) { return void ask('Claude is still connected', e.message, [['OK', true, 'main']]); }
+  }
+  menu();
+}
 function menu() {
   const open = to => () => { $dialog.close(); go(to); };
-  const claude = h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } });
-  const tell = on => claude.replaceChildren(icon('claude'), h('bdi', {}, on ? 'Connected to Claude' : 'Connect to Claude'));
+  const claude = h('div', { class: 'low' });
+  const tell = on => claude.replaceChildren(on
+    ? h('div', { class: 'pick-row' }, icon('claude'), h('bdi', {}, 'Connected to Claude'), h('button', { class: 'btn', onclick: cutClaude }, 'Disconnect'))
+    : h('button', { class: 'pick-row', onclick: () => { location.href = 'connect.html'; } }, icon('claude'), h('bdi', {}, 'Connect to Claude')));
   tell(Store.local('claude'));
   Store.claude.linked().then(tell, () => {}); // offline, it says what it last knew
   $dialog.onclose = draw;
   $dialog.className = 'side';
   $dialog.setAttribute('aria-label', 'Menu');
-  $dialog.replaceChildren(
-    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, icon('people'), h('bdi', {}, 'People'), h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, icon('tag'), h('bdi', {}, 'Tags'), h('span', {}, allTags(Store.live('memo')).length)), claude,
-      canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app'))),
+  $dialog.replaceChildren(...[
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, icon('people'), h('bdi', {}, 'People'), h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, icon('tag'), h('bdi', {}, 'Tags'), h('span', {}, allTags(Store.live('memo')).length))),
     h('div', { class: 'size' }, icon('size'), h('h3', { id: 'size' }, 'Text size'), h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z)))),
-    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out')));
+    canInstall() && h('div', { class: 'list' }, h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, icon('install'), h('bdi', {}, 'Install as an app'))),
+    claude,
+    h('div', { class: 'who' }, h('p', {}, Store.account?.name ? ['Signed in as ', h('b', { dir: 'auto' }, Store.account.name)] : 'Signed in'), h('button', { class: 'btn', onclick: signOut }, 'Sign out'))].filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
 }
 // A list to choose from: a row shows its memos in the feed, and the pencil beside it changes its name.
