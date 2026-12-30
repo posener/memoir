@@ -36,6 +36,7 @@
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.
+- All text is in one font, Assistant, which has Hebrew and Latin letters.
 - Text runs right to left where its language does. Light and dark follow the device.
 
 ## Summarizing and listening
