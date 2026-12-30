@@ -8,7 +8,7 @@ export default defineConfig({
 		compatibilityDate: "2026-12-01",
 		entrypoint,
 		env: {
-			DB: bindings.d1({ name: "memoir" }),
+			DB: bindings.d1({ id: "23103e0f-d79e-4f86-a462-45430f4b7622", name: "memoir" }),
 			// Workers AI: speech to text, and summaries.
 			AI: bindings.ai(),
 			// The Google sign-in client's ID, shared with the chess opening trainer. It is public.
