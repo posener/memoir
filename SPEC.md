@@ -19,7 +19,7 @@
 - Feed: grouped by day, newest first. On one day, memos with a time come first, latest first.
 - Calendar: a month, with up to three dots on a day with memos. Choosing a day lists its memos below.
 - Both views can be filtered by one person and one tag together. Tapping a person or tag on a memo filters by it.
-- The hamburger button opens the menu: People, Tags, the text size, and logging out.
+- The hamburger button opens the menu: People, Tags, installing, the text size, and logging out.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
@@ -29,9 +29,9 @@
 
 ## Installing
 
-- On a phone, the feed and the sign-in page show "Install as an app" until Memoir is installed. On Android it opens the
-  browser's own install prompt, and shows only when the browser offers one. On iPhone and iPad it explains Add to Home
-  Screen, and "It is installed" puts it away, because the browser cannot tell. Computers do not show it.
+- On a phone, the feed and the sign-in page show "Install as an app" until Memoir is installed. The menu has it too, also
+  on computers. In Chrome it opens the browser's own install prompt, and shows only when the browser offers one. On iPhone and iPad it explains Add to Home
+  Screen, and "It is installed" puts it away, because the browser cannot tell.
 
 ## Recording
 

@@ -43,7 +43,8 @@ function ask(title, text, answers) {
   return new Promise(ok => {
     let said;
     $dialog.replaceChildren(h('h2', {}, title), h('p', {}, text), h('div', { class: 'bar' }, answers.map(([label, value, kind]) => h('button', { class: 'btn ' + (kind || ''), onclick: () => { said = value; $dialog.close(); } }, label))));
-    $dialog.onclose = () => ok(said);
+    // The close event comes late, so one from before this question opened may still arrive.
+    $dialog.onclose = () => { if (!$dialog.open) ok(said); };
     if (!$dialog.open) $dialog.showModal();
   });
 }
@@ -151,7 +152,8 @@ function menu() {
   const open = to => () => { $dialog.close(); go(to); };
   $dialog.onclose = draw;
   $dialog.replaceChildren(h('h2', {}, 'Menu'),
-    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length))),
+    h('nav', { class: 'list', 'aria-label': 'Menu' }, h('button', { class: 'pick-row', onclick: open('#people') }, 'People', h('span', {}, names().length)), h('button', { class: 'pick-row', onclick: open('#tags') }, 'Tags', h('span', {}, allTags(Store.live('memo')).length)),
+      canInstall() && h('button', { class: 'pick-row', onclick: () => { $dialog.close(); install(); } }, 'Install as an app')),
     h('h3', { class: 'lab', id: 'size' }, 'Text size'),
     h('div', { class: 'tabs sizes', role: 'group', 'aria-labelledby': 'size' }, SIZES.map(z => h('button', { 'aria-pressed': String(z === textSize()), onclick: e => {
       Store.local('text-size', z); setSize();
@@ -433,14 +435,15 @@ function picker({ label, hint, list, chosen, add, change, phone }) {
 }
 
 // ---------- installing ----------
-// On a phone the home page offers to install Memoir until it is installed. Android's Chrome says when that is
+// The menu, and on a phone the home page too, offer to install Memoir until it is installed. Chrome says when that is
 // possible, and does not while it is installed. iPhones never say, so there the button explains how, and can be put away.
 const agent = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
 const phone = apple || /Android/.test(agent);
 let offer = null;
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || Store.local('installed');
+const canInstall = () => !installed() && !!(offer || apple);
 function installBar() {
-  if (!phone || installed() || (!offer && !apple)) return null;
+  if (!phone || !canInstall()) return null;
   return h('div', { class: 'note' }, h('p', {}, 'Keep Memoir on your home screen.'), h('button', { class: 'btn main', onclick: install }, 'Install as an app'));
 }
 async function install() {
@@ -456,7 +459,7 @@ async function install() {
   refreshHome();
 }
 const refreshHome = () => { if (!editing()) draw(); };
-addEventListener('beforeinstallprompt', e => { if (!phone) return; e.preventDefault(); offer = e; refreshHome(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; refreshHome(); });
 addEventListener('appinstalled', () => { offer = null; refreshHome(); });
 
 // ---------- starting ----------
