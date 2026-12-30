@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--year:46px;--bar:calc(72px + env(safe-area-inset-top));--bg:#eef2f3;--card:#fff;--ink:#15262e;--soft:#526670;--line:#d3dcdf;--tint:#dde7ea;--deep:#1d5468;--on:#fff;--rec:#d63a2f;--bad:#a92a20;
-  --ui:Assistant,system-ui,sans-serif}
+  --ui:Assistant,system-ui,sans-serif;--memo:Assistant}
 @media (prefers-color-scheme:dark){:root{--bg:#101a1f;--card:#19262c;--ink:#e7eef0;--soft:#9db0b8;--line:#2c3d45;--tint:#22343c;--deep:#8cc6da;--on:#0e2028;--rec:#e8574b;--bad:#ff9d93}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -71,7 +71,7 @@ h1,h2,h3,p{margin:0}
 section + section>.year{margin-top:14px}
 .memos{display:grid;gap:10px}
 .memo{background:var(--card);border-radius:14px;padding:13px 16px;position:relative}
-.memo a.open{display:block;color:inherit;text-decoration:none;font:400 18.5px/1.42 var(--ui);overflow-wrap:anywhere}
+.memo a.open{display:block;color:inherit;text-decoration:none;font:400 18.5px/1.42 var(--memo),var(--ui);overflow-wrap:anywhere}
 .memo a.open::after{content:'';position:absolute;inset:0;border-radius:14px}
 .memo time{display:block;font-size:14px;font-weight:600;color:var(--soft)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
@@ -118,14 +118,14 @@ section + section>.year{margin-top:14px}
 html .one.one .chips{gap:7px;margin-top:14px}
 .one section{background:var(--card);border-radius:16px;padding:16px 18px 20px;margin-top:24px}
 .one section h2{font-size:14px;font-weight:600;color:var(--soft)}
-.sum{font:600 24px/1.35 var(--ui);overflow-wrap:anywhere}
-.full{font:400 18.5px/1.6 var(--ui);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+.sum{font:600 24px/1.35 var(--memo),var(--ui);overflow-wrap:anywhere}
+.full{font:400 18.5px/1.6 var(--memo),var(--ui);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
 .when{color:var(--soft);font-weight:600;margin-bottom:10px}
 .lab{display:block;font-size:17px;font-weight:700;margin:22px 0 6px}
 .labrow{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
 .labrow .lab{margin:0 0 6px}
 textarea,.field{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
-textarea{font:400 18.5px/1.5 var(--ui);resize:vertical;display:block;field-sizing:content;min-height:84px}
+textarea{font:400 18.5px/1.5 var(--memo),var(--ui);resize:vertical;display:block;field-sizing:content;min-height:84px}
 textarea.long{min-height:190px}
 .field{height:48px;min-width:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -168,6 +168,7 @@ dialog.side[open]{transform:none;display:flex;flex-direction:column}
 [aria-checked=true]>.switch{background:var(--deep)}
 [aria-checked=true]>.switch::before{translate:18px}
 @media (prefers-reduced-motion:reduce){.switch,.switch::before{transition:none}}
+.size select{width:auto;max-width:170px;height:44px;padding:0 10px;font-size:15px;font-weight:600}
 .size h3{flex:1;font-size:17px;font-weight:600;white-space:nowrap}
 .who{display:flex;align-items:center;gap:12px;padding-top:12px}
 .side .low{margin-top:auto;padding-top:22px}

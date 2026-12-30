@@ -3,7 +3,7 @@
 ## Memos
 
 - Everything needs a Google sign-in.
-- A new memo is recorded with the red button, which shows only a microphone, or written by hand with "Write" beside it. They are in
+- A new memo is recorded with the red button, which shows only a microphone, or written by hand with "Write", on its left. They are in
   one row with "Summarize" and "Listen", under the filters. The calendar has only the first two. Claude can add written memos too.
 - A written memo uses the same form as a recorded one, with its text first. When it is saved without a summary, one is written
   then. If that fails, it is saved without one. One left with nothing in it is not kept.
@@ -33,13 +33,14 @@
   own icon stands before its name in the top bar.
 - The top bar stays in sight while scrolling: the one with the views and the menu, and the one with Back on other screens.
 - The hamburger button slides the menu in from the side, and a tap beside it closes it. It has People, Tags, the
-  text size and "Keep screen on". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
+  text size, the text font and "Keep screen on". At the bottom are installing, connecting Claude and who is signed in, with a sign out button beside the name.
 - People and Tags are lists with the number of memos beside each name. Choosing one shows only its memos in the feed. The
   small pencil beside it changes its name, everywhere it is used. A person can also be removed there; the memos stay.
 - Two people cannot have the same name. Giving a tag the name of another one joins the two, after asking.
 - The text size is small, medium (at first) or large, and is kept on the device. The smaller it is, the closer the
   feed is set, so more memos fit on a screen.
-- All text is in one font, Assistant, which has Hebrew and Latin letters.
+- The app is in one font, Assistant. The summaries and transcripts of memos can be in another, chosen in the menu and kept on the
+  device. All the fonts offered have Hebrew and Latin letters, and come from Google Fonts.
 - "Keep screen on" is a switch, off at first and kept on the device. While it is on, the screen does not turn off by itself as
   long as Memoir is in front. It shows only where the browser can do this, and a phone may refuse, such as when its battery is low.
 - The summary and transcript of a memo mostly in Hebrew or Arabic stand on the right, also when they start with an English name:

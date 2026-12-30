@@ -12,7 +12,7 @@ const SVG = {
   play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>', prev: '<path d="M18 6l-8 6 8 6zM6 6v12"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   feed: '<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/>', calendar: '<rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.4-4 2.700-6 6-6s5.600 2 6 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.600c2 .8 3.200 2.600 3.500 5.400"/>', user: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.500 18.500c1-2.500 3-3.500 5.500-3.500s4.500 1 5.500 3.500"/>', tag: '<path d="M4 4h7.500l8.500 8.500-7.500 7.500L4 11.500z"/><circle cx="8.300" cy="8.300" r=".9"/>',
-  claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
+  claude: '<path d="M12 3.500v17M3.500 12h17M6 6l12 12M18 6L6 18"/>', size: '<path d="M3 19l5-13 5 13M4.800 14.500h6.400M15 19l3-8 3 8M16 16.500h4"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', font: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', install: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>',
   sum: '<path d="M5 6h14M5 11h14M5 16h8"/>', listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', done: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 13h9.400l.8-13M10.300 11v5M13.700 11v5"/>',
   edit: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
@@ -130,7 +130,7 @@ function frame(tab, ...body) {
     finding && h('div', { class: 'find' }, h('input', { class: 'field', type: 'search', dir: 'auto', 'aria-label': 'Search your memos', placeholder: 'Search your memos', enterkeyhint: 'search', autocomplete: 'off', value: filter.words,
       oninput: e => { filter.words = e.target.value; draw(); }, onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') search(false)(); } }),
       h('button', { class: 'icon', 'aria-label': 'Close the search', title: 'Close the search', onclick: search(false) }, icon('close'))),
-    h('div', { class: 'acts' }, h('button', { class: 'btn rec', 'aria-label': 'Record a new memo', title: 'Record', onclick: record }, icon('mic')), h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'),
+    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: writeMemo }, icon('edit'), 'Write'), h('button', { class: 'btn rec', 'aria-label': 'Record a new memo', title: 'Record', onclick: record }, icon('mic')),
       many && h('button', { class: 'btn', onclick: sumMemos }, icon('sum'), 'Summarize'), many && canSpeak && h('button', { class: 'btn', onclick: listen }, icon('listen'), 'Listen')),
     ...body,
   ].filter(Boolean);
@@ -272,6 +272,16 @@ const textSize = () => (SIZES.includes(Store.local('text-size')) ? Store.local('
 const setSize = () => { document.documentElement.dataset.size = textSize(); };
 setSize();
 
+// The font of the memos' own text. All of these have Hebrew and Latin letters. One is fetched only when it is chosen.
+const FONTS = { Assistant: '', Heebo: '400;600', Rubik: '400;600', 'Varela Round': '400', 'Frank Ruhl Libre': '400;600', 'David Libre': '400;700' };
+const textFont = () => (Object.hasOwn(FONTS, Store.local('text-font') || '') ? Store.local('text-font') : 'Assistant');
+function setFont() {
+  const name = textFont(), href = `https://fonts.googleapis.com/css2?family=${name.replaceAll(' ', '+')}:wght@${FONTS[name]}&display=swap`;
+  if (FONTS[name] && ![...document.querySelectorAll('link[data-font]')].some(l => l.dataset.font === name)) document.head.append(h('link', { rel: 'stylesheet', href, 'data-font': name }));
+  document.documentElement.style.setProperty('--memo', `'${name}'`);
+}
+setFont();
+
 // Keeps the screen on while Memoir is in front, when that is switched on in the menu. The browser lets go of it whenever the
 // app is left, so it is asked for again on coming back. A phone may refuse, such as when its battery is low.
 let lit = null;
@@ -311,6 +321,8 @@ function menu() {
       Store.local('text-size', z); setSize();
       for (const b of e.target.parentNode.children) b.setAttribute('aria-pressed', String(b === e.target));
     } }, z)))),
+    h('div', { class: 'size' }, icon('font'), h('h3', { id: 'font' }, 'Text font'), h('select', { class: 'field', 'aria-labelledby': 'font', onchange: e => { Store.local('text-font', e.target.value); setFont(); } },
+      Object.keys(FONTS).map(f => h('option', { value: f, selected: f === textFont() }, f)))),
     'wakeLock' in navigator && h('button', { class: 'pick-row screen', role: 'switch', 'aria-checked': String(!!Store.local('screen-on')), onclick: e => {
       const on = !Store.local('screen-on');
       Store.local('screen-on', on || null);
