@@ -3,12 +3,12 @@
 // not encrypt them, and the server is not part of it. Both pages that show or give away memos load this file.
 import { local, account } from './store.js';
 
-const AWAY = 60e3; // how long Memoir can be out of sight before it locks
+const AWAY = 60e3; // how long Memoir can be out of sight, or another window in use, before it locks
 const on = () => !!local('lock') && !!account;
 const random = n => crypto.getRandomValues(new Uint8Array(n));
 const text = b => btoa(String.fromCharCode(...new Uint8Array(b))), bytes = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 
-// Kept for this tab only: when it was last in sight, so that loading the page again right away does not ask again.
+// Kept for this tab only: when it was last in use, so that loading the page again right away does not ask again.
 const seen = v => { try { if (v === undefined) return +sessionStorage.getItem('memoir.seen'); if (v) sessionStorage.setItem('memoir.seen', v); else sessionStorage.removeItem('memoir.seen'); } catch { /* it asks more often */ } };
 const recent = t => t > 0 && Date.now() - t >= 0 && Date.now() - t < AWAY;
 
@@ -37,6 +37,8 @@ export async function turnOn() {
     if (!got) return false;
     local('lock', text(got.rawId));
     open = true;
+    left = 0;
+    if (away()) leave();
     return true;
   } catch { return false; }
 }
@@ -77,6 +79,7 @@ async function unlock(byHand) {
     return;
   }
   open = true;
+  if (away()) leave(); // the device's question can still have the focus
   document.documentElement.classList.remove('locked');
   cover.close();
   dispatchEvent(new Event('unlocked'));
@@ -93,14 +96,34 @@ export function guard(ask = true) {
   // Shown last, so that it is above any other dialog.
   if (!cover.open) { say(''); cover.showModal(); }
   // The device's own question can take the page out of sight. When it comes back from a refusal, it does not ask again by itself.
-  if (ask && !document.hidden && !asking && Date.now() - ended > 1500) unlock(false);
+  if (ask && !away() && !asking && Date.now() - ended > 1500) unlock(false);
 }
 // A dialog that opens meanwhile, such as after a trip to Google, would lie above the cover and block it.
 new MutationObserver(all => { if (cover.open && all.some(m => m.target !== cover && m.target.localName === 'dialog' && m.target.open)) { cover.close(); cover.showModal(); } }).observe(document.body, { subtree: true, attributeFilter: ['open'] });
-let left = 0, late = 0;
-const leave = () => { if (!open || left) return; left = Date.now(); seen(left); clearTimeout(late); late = setTimeout(() => { if (document.hidden) { open = false; guard(false); } }, AWAY); };
-const back = () => { clearTimeout(late); if (left && !recent(left)) open = false; left = 0; guard(); };
-document.addEventListener('visibilitychange', () => (document.hidden ? leave() : back()));
-addEventListener('pagehide', leave);
-addEventListener('pageshow', e => { if (e.persisted) back(); });
+// Away: out of sight, or another window has the focus, as when working in another app beside it.
+const away = () => document.hidden || !document.hasFocus();
+let left = 0, late = 0; // since when it is away, or 0
+const lockUp = () => { left = 0; if (on()) { open = false; guard(false); } };
+function leave(since) {
+  if (!open || left) return;
+  left = since > 0 ? since : Date.now();
+  seen(left);
+  clearTimeout(late);
+  late = setTimeout(lockUp, Math.max(0, left + AWAY - Date.now()));
+}
+function back() {
+  clearTimeout(late);
+  if (left && !recent(left)) open = false;
+  left = 0;
+  guard();
+}
+// In sight again but without the focus is still away.
+const look = () => { if (!away()) back(); else { if (left && !recent(left)) lockUp(); leave(); } };
+document.addEventListener('visibilitychange', look);
+addEventListener('blur', () => { if (away()) leave(); }); // not when the focus only went into a frame of the page
+addEventListener('focus', look);
+addEventListener('pointerdown', () => { if (left) back(); }, true); // in use, whatever the browser says about the focus
+addEventListener('pagehide', () => leave());
+addEventListener('pageshow', e => { if (e.persisted) look(); });
 guard();
+if (open && on() && away()) leave(seen());
