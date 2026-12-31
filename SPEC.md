@@ -19,7 +19,8 @@
   (Chrome on Android), people can be added from the phone's contacts, with their photo if the contact has one. Editing a person has
   "Choose from contacts", which takes the name and photo of a contact, and "Remove photo". Only the name and a photo of 96 by 96
   dots are kept. The phone gives a contact once, when it is chosen, so this makes no lasting link. Google Contacts does.
-- A person's photo shows beside the name on memos, in the form and on the People page.
+- A person's photo shows beside the name on memos, in the form, in the people filter and on the People page. In the last two, someone without
+  a photo has the first letter of the name.
 - A memo that is not saved yet, recording included, is kept on the device and offered again on the next visit.
 - Deleting asks first and cannot be undone.
 

@@ -47,7 +47,7 @@ let rec = null;   // the recording under way
 const go = (to, replace) => { if (replace) { history.replaceState(null, '', to || './'); draw(); } else if (location.hash === to) draw(); else location.hash = to; };
 const home = () => { history.pushState(null, '', location.pathname); draw(); };
 const names = () => Store.live('person').sort((a, b) => a.data.name.localeCompare(b.data.name));
-// The small round photo of a person, when one came from a contact. On the People page, the first letter stands in for it.
+// The small round photo of a person, when one came from a contact. On the People page and in the filter, the first letter stands in for it.
 const face = (id, letter) => {
   const d = Store.docs.get(id)?.data;
   if (d?.photo?.startsWith('data:image/jpeg;base64,')) return h('img', { class: 'face', src: d.photo, alt: '' });
@@ -122,7 +122,7 @@ function frame(tab, ...body) {
       draw();
       const now = document.querySelector('.drop[open] .drop-list');
       if (now) { now.scrollTop = at; now.querySelector(`[data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); }
-    } }), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
+    } }), key === 'people' && face(v, true), h('bdi', {}, t))) : h('p', { class: 'hint' }, 'None yet.')));
   const on = filter.people.length + filter.tags.length > 0, finding = filter.words !== null, many = tab === 'feed' && shown().length > 0;
   const search = open => () => { filter.words = open ? '' : null; draw(); if (open) document.querySelector('.find input').focus(); };
   return [
